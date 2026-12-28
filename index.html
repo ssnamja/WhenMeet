@@ -6,7 +6,7 @@
 <title>우리 언제 만날까?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1b7443,#237a49);--soft:light-dark(#fde9e6,#3b1f1c)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1f5fc4,#2a62bd);--sky:light-dark(#d9edff,#17324d);--star:light-dark(#8a4b00,#ffc65c);--soft:light-dark(#fde9e6,#3b1f1c)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
@@ -36,8 +36,14 @@ button:disabled{opacity:.35;cursor:default}
 .days small{font-size:clamp(10px,3vw,13px);letter-spacing:-.05em;white-space:nowrap;line-height:1.2;font-weight:600}
 .sun{color:var(--sun)}.sat{color:var(--sat)}
 .days .some{background:var(--soft)}
+.days .can{background:var(--sky)}
+.days .both{background:linear-gradient(var(--sky) calc(100% - 21px),var(--soft) calc(100% - 21px))}
+.star{color:var(--star);font-size:14px;margin-left:1px}
+.days .off:not(.want) .star,.days .like:not(.want) .star{color:inherit}
+.days .num{white-space:nowrap}
 .days .off{background:var(--red);color:#fff}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
+#legend{font-size:14px;margin:8px 0 0}
 #detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
 select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
@@ -75,6 +81,7 @@ dialog button{flex:1}
 <div class="month"><button id="prev" aria-label="이전 달">이전</button><strong id="mon" aria-live="polite"></strong><button id="next" aria-label="다음 달">다음</button></div>
 <div class="week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
 <div class="days" id="days"></div>
+<p id="legend"><span class="star" aria-hidden="true">★</span> 유력한 날: 가능한 사람이 가장 많은 날</p>
 <p id="detail" aria-live="polite"></p>
 </div>
 <p id="status" role="status"></p>
@@ -84,8 +91,8 @@ dialog button{flex:1}
 <div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 일정 다시 정하기</button></div>
 </section>
 <section id="all" hidden>
+<h2><span class="star" aria-hidden="true">★</span> 유력한 날</h2><p id="top"></p>
 <h2>불가능한 사람이 없는 날</h2><p id="best"></p>
-<h2>가능한 사람이 많은 날</h2><p id="top"></p>
 <div class="row"><button class="main" id="share">정리 결과 복사</button><button id="reload">새로고침</button></div>
 <div id="manual" hidden><label for="out" style="margin-top:12px">아래 글을 길게 눌러 복사하세요</label><textarea id="out" readonly></textarea></div>
 <h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
@@ -130,18 +137,20 @@ function best(){
   const l=monthDays().map(k=>[k,who(k).length]),min=Math.min(...l.map(x=>x[1]));
   return{min,days:l.filter(x=>x[1]===min).map(x=>x[0])};
 }
-// 불가능한 사람이 가장 적은 날 가운데 가능하다고 한 사람이 가장 많은 날.
+// 유력한 날: 가능한 사람이 가장 많은 날(두 명 이상). 같으면 불가능한 사람이 적은 날.
 function top(){
-  const l=best().days.map(k=>[k,fans(k).length]),n=Math.max(0,...l.map(x=>x[1]));
-  return n?{n,days:l.filter(x=>x[1]===n).map(x=>x[0])}:{n,days:[]};
+  const l=monthDays().map(k=>[k,fans(k).length,who(k).length]),n=Math.max(0,...l.map(x=>x[1]));
+  if(n<2)return{n:0,days:[]};
+  const a=l.filter(x=>x[1]===n),c=Math.min(...a.map(x=>x[2]));
+  return{n,c,days:a.filter(x=>x[2]===c).map(x=>x[0])};
 }
-const topText=()=>{const p=top(),b=best();return p.n?`${p.days.map(short).join(', ')} (${p.n}명 가능${b.min?`, ${b.min}명 불가능`:''})`:''};
+const topText=()=>{const p=top();return p.n?`${p.days.map(short).join(', ')} (${p.n}명 가능${p.c?`, ${p.c}명 불가능`:''})`:''};
 function summary(){
   const[y,m]=ym(),b=best(),bad=monthDays().filter(k=>who(k).length);
   const w=waiting();
   return[`[${meet}] ${y}년 ${m+1}월, ${members.length}명 중 ${everyone().length}명 답함`,
+    ...(topText()?[`★ 유력한 날: ${topText()}`]:[]),
     (b.min?`불가능한 사람이 없는 날 없음. ${b.min}명만 불가능한 날: `:'불가능한 사람이 없는 날: ')+b.days.map(short).join(', '),
-    ...(topText()?[`가능한 사람이 많은 날: ${topText()}`]:[]),
     ...(bad.length?['','불가능한 사람',...bad.map(k=>`${short(k)} ${who(k).join(', ')}`)]:[]),
     ...(w.length?['',`아직 답하지 않은 사람: ${w.join(', ')}`]:[])].join('\n');
 }
@@ -197,23 +206,25 @@ function draw(){
   $('modes').hidden=all;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
-  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all?top().days:[];
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=top().days;
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
     const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:who(k).length,l=k<today?0:fans(k).length,my=all?'':state(k),chg=!all&&want.has(k);
-    b.type='button';b.dataset.k=k;b.disabled=k<today;b.append(d);
-    b.className=[w===0?'sun':w===6?'sat':'',my||(all&&c&&c===P.length?'off':T.includes(k)?'like':c?'some':''),chg?'want':'',sel===k?'sel':''].join(' ');
+    b.type='button';b.dataset.k=k;b.disabled=k<today;{const e=document.createElement('span');e.className='num';e.append(d);if(T.includes(k)){const s=document.createElement('span');s.className='star';s.textContent='★';e.append(s)}b.append(e)}
+    b.className=[w===0?'sun':w===6?'sat':'',my||(all&&c&&c===P.length?'off':c&&l?'both':l?'can':c?'some':''),chg?'want':'',sel===k?'sel':''].join(' ');
     b.setAttribute('aria-pressed',sel===k);
-    b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${c?`, 모두 ${c}명 불가능`:''}${l?`, ${l}명 가능`:''}`);
-    for(const s of chg?[my==='off'?'불가능':my?'가능':'해제']:[c&&`불가능 ${c}`,l&&`가능 ${l}`])if(s){const e=document.createElement('small');e.textContent=s;b.append(e)}
+    b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${l?`, ${l}명 가능`:''}${c?`, ${c}명 불가능`:''}${T.includes(k)?', 유력한 날':''}`);
+    // 가능은 늘 윗줄, 불가능은 늘 아랫줄에 둔다.
+    const[up,low]=chg?[my==='like'?'가능':my?'':'해제',my==='off'?'불가능':'']:[l&&`가능 ${l}`,c&&`불가능 ${c}`];
+    if(up||low)for(const s of low?[up||'\u00a0',low]:[up]){const e=document.createElement('small');e.textContent=s;b.append(e)}
     cells.push(b);
   }
   $('days').replaceChildren(...cells);
   if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
   const s=sel?who(sel):[],g=sel?fans(sel):[],[mo,ml]=[1,2].map(i=>mine()?.[i].filter(k=>k>=today).length);
-  $('detail').textContent=sel?`${short(sel)}\n가능: ${g.join(', ')||'없음'}\n불가능: ${s.join(', ')||'없음'}`
+  $('detail').textContent=sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${g.join(', ')||'없음'}\n불가능: ${s.join(', ')||'없음'}`
     :all?(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')
-    :!mine()?'아직 답하지 않았습니다. 위에서 가능이나 불가능을 누르고 날짜를 고르세요.':`내가 불가능한 날 ${mo}일, 가능한 날 ${ml}일`;
+    :!mine()?'아직 답하지 않았습니다. 위에서 가능이나 불가능을 누르고 날짜를 고르세요.':`내가 가능한 날 ${ml}일, 불가능한 날 ${mo}일`;
   $('del').disabled=busy||!mine();$('none').disabled=$('rename').disabled=busy;
   for(const[id,v]of[['mkview',''],['mklike','like'],['mkoff','off']]){$(id).disabled=busy;$(id).setAttribute('aria-pressed',mode===v)}
   $('hint').textContent=mode?`${mode==='like'?'가능한':'불가능한'} 날 선택 중. 다시 누르면 해제됩니다.`:'가능이나 불가능을 누른 뒤 날짜를 고르세요.';
@@ -221,9 +232,9 @@ function draw(){
   if(!all)return;
   const b=best();
   $('best').textContent=!P.length?'답이 들어오면 나옵니다.':(b.min?`이 달에는 없습니다. ${b.min}명만 불가능한 날: `:'')+b.days.map(short).join(', ');
-  $('top').textContent=topText()||'이 달에는 아직 고른 사람이 없습니다.';
+  $('top').textContent=topText()||'이 달에는 두 명 이상 가능하다고 한 날이 아직 없습니다.';
   $('share').disabled=!P.length;$('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
-  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length,h=e.filter(k=>k>=today).length;li.textContent=`${a}: ${c?`불가능한 날 ${c}일`:'불가능한 날 없음'}${h?`, 가능한 날 ${h}일`:''}`;return li}));
+  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length,h=e.filter(k=>k>=today).length;li.textContent=`${a}: ${h?`가능한 날 ${h}일, `:''}${c?`불가능한 날 ${c}일`:'불가능한 날 없음'}`;return li}));
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
 }
 $('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};
