@@ -34,6 +34,8 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .bar:has(#home:not([hidden])) h1{font-size:clamp(25px,8vw,48px)}
 #home{flex:none;background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
 #home:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.foot{margin:40px 0 0;border-top:1px solid var(--line)}
+.foot a{display:inline-block;padding:10px 0;color:var(--mute);font-size:15px}
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog h2{margin:0 0 12px}
@@ -58,7 +60,8 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <header><div><div class="bar"><h1>모임 관리</h1><button id="home" hidden>나가기</button></div><p id="guide">관리자 비밀번호를 적으세요</p></div></header>
 <main>
 <form id="enter"><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off">
-<div class="row"><button class="main" id="go">들어가기</button></div></form>
+<div class="row"><button class="main" id="go">들어가기</button></div>
+<p class="foot"><a href="./">날짜 고르는 화면으로</a></p></form>
 <p id="status" role="status"></p>
 <div id="inside" hidden>
 <label for="meets">모임</label><select id="meets"></select>

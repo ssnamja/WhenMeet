@@ -63,6 +63,8 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 #mklike[aria-pressed=true]{background:var(--like);border-color:var(--like);color:#fff}
 #done{flex:1}
 .days button:focus-visible{outline:3px solid var(--sat);outline-offset:-3px}
+.foot{margin:40px 0 0;border-top:1px solid var(--line)}
+.foot a{display:inline-block;padding:10px 0;color:var(--mute);font-size:15px}
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog h2{margin:0 0 12px}
@@ -78,7 +80,8 @@ dialog button{flex:1}
 <form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
 <label for="name">이름</label><input id="name" maxlength="20" autocomplete="off" placeholder="모임 명단에 있는 이름">
 <label for="pw" style="margin-top:16px">비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="new-password" placeholder="본인 휴대폰 뒷자리 4자리">
-<div class="row"><button class="main" id="go">들어가기</button></div></form>
+<div class="row"><button class="main" id="go">들어가기</button></div>
+<p class="foot"><a href="admin.html">관리자</a></p></form>
 <div id="inside" hidden>
 <div class="tabs"><button id="tall">모임 현황</button><button id="tpick">내 날짜 고르기</button></div>
 <div id="modes"><div class="modes"><button id="mklike">가능</button><button id="mkoff">불가능</button></div><p id="hint"></p></div>
