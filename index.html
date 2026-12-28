@@ -39,19 +39,15 @@ button:disabled{opacity:.35;cursor:default}
 .days .can{background:var(--sky)}
 .days .both{background:linear-gradient(var(--sky) var(--can),var(--soft) var(--can))}
 .star{color:var(--star);font-size:14px;margin-left:1px}
-.days .off .star,.days .like .star{color:inherit}
 .days .num{white-space:nowrap}
 .tags{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .t-like{color:var(--sat)}
 .t-off{color:var(--sun)}
-.days .off small,.days .like small{color:inherit}
-.days .off{background:var(--red);color:#fff}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
 #legend{font-size:14px;margin:8px 0 0}
 #detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
 select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
-.days .like{background:var(--like);color:#fff}
 .days .m-off{--mine:var(--red)}
 .days .m-like{--mine:var(--like)}
 .days .mix{box-shadow:inset 0 0 0 3px var(--mine)}
@@ -219,9 +215,9 @@ function draw(){
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
     const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:cannot(k).length,l=k<today?0:can(k).length,my=all?'':state(k),chg=!all&&want.has(k);
-    const bg=c&&l?'both':l?'can':c?'some':'',look=!my?bg:chg?`${bg} m-${my}`:c&&l?`both mix m-${my}`:my;
+    const bg=c&&l?'both':l?'can':c?'some':'',look=!my?bg:`${bg} m-${my}${chg?'':' mix'}`;
     b.type='button';b.dataset.k=k;b.disabled=k<today;{const e=document.createElement('span');e.className='num';e.append(d);if(T.includes(k)){const s=document.createElement('span');s.className='star';s.textContent='★';e.append(s)}b.append(e)}
-    b.className=[w===0?'sun':w===6?'sat':'',all&&c&&c===P.length?'off':look,chg?'want':'',sel===k?'sel':''].join(' ');
+    b.className=[w===0?'sun':w===6?'sat':'',look,chg?'want':'',sel===k?'sel':''].join(' ');
     // 둘 다 있는 날은 가능과 불가능 인원 비율대로 칸을 나눈다.
     if(c&&l)b.style.setProperty('--can',`${Math.round(l/(l+c)*100)}%`);
     b.setAttribute('aria-pressed',sel===k);
