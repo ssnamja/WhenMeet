@@ -45,10 +45,13 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .days .want{outline:2px dashed var(--mute);outline-offset:-4px;background:var(--bg);color:var(--ink)}
 .days .want.off{outline-color:var(--red)}
 .days .want.like{outline-color:var(--like)}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.modes button{padding:8px 4px}
+#hint{margin:8px 0 16px}
+#mkview[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #mkoff[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 #mklike[aria-pressed=true]{background:var(--like);border-color:var(--like);color:#fff}
-#done{width:100%}
+#done{flex:1}
 .days button:focus-visible{outline:3px solid var(--sat);outline-offset:-3px}
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
@@ -68,6 +71,7 @@ dialog button{flex:1}
 <div class="row"><button class="main" id="go">들어가기</button></div></form>
 <div id="inside" hidden>
 <div class="tabs"><button id="tpick">내 날짜 고르기</button><button id="tall">모두 보기</button></div>
+<div id="modes"><div class="modes"><button id="mkview">명단 보기</button><button id="mklike">가능</button><button id="mkoff">불가능</button></div><p id="hint"></p></div>
 <div class="month"><button id="prev" aria-label="이전 달">이전</button><strong id="mon" aria-live="polite"></strong><button id="next" aria-label="다음 달">다음</button></div>
 <div class="week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
 <div class="days" id="days"></div>
@@ -76,8 +80,7 @@ dialog button{flex:1}
 <p id="status" role="status"></p>
 <button id="retry" hidden>다시 시도</button>
 <section id="pick" hidden>
-<div class="duo"><button id="mklike">가능</button><button id="mkoff">불가능</button></div>
-<div class="row"><button class="main" id="done">선택 완료</button></div>
+<div class="row"><button class="main" id="done">선택 완료</button><button id="reset">선택 초기화</button></div>
 <div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 답 삭제</button></div>
 </section>
 <section id="all" hidden>
@@ -98,8 +101,9 @@ const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 // 2027년만 고른다. 2027년이 되면 지난 날은 자동으로 막힌다.
 const YEAR=2027,real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>iso(YEAR,0,1)?real:iso(YEAR,0,1);
 const M0=now.getFullYear()===YEAR?now.getMonth():0;
+// mode: 날짜를 누를 때 하는 일('' 명단만 보기, 'like' 가능으로 선택, 'off' 불가능으로 선택).
 // server: 시트에 저장된 모두의 답. want: 골랐지만 아직 저장하지 않은 날('off' 불가능한 날, 'like' 가능한 날, '' 해제).
-let meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',busy=false,again=null,onYes=null;
+let meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',mode='',busy=false,again=null,onYes=null;
 const want=new Map();
 // Apps Script 안에서는 바로 부르고, 다른 곳에 올린 화면에서는 인터넷으로 부른다.
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
@@ -147,7 +151,7 @@ function ask(title,text,fn){$('askt').textContent=title;$('askp').textContent=te
 async function push(none){
   if(busy)return;
   busy=true;say('저장 중입니다.');draw();
-  try{take(await call('save',meet,pass,me,none?[]:next('off'),none?mine()?.[2]||[]:next('like')));want.clear();sel='';say('저장했습니다. 그대로 나가도 됩니다.')}
+  try{take(await call('save',meet,pass,me,none?[]:next('off'),none?mine()?.[2]||[]:next('like')));want.clear();sel=mode='';say('저장했습니다. 그대로 나가도 됩니다.')}
   catch(e){say(`저장하지 못했습니다. ${why(e)}`,()=>push(none))}
   busy=false;draw();
 }
@@ -179,7 +183,7 @@ async function enter(){
       say(STOP[r.stop]);
       if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
     }else{
-      take(r);meet=m;pass=p;blank();view='pick';off=0;sel='';
+      take(r);meet=m;pass=p;blank();view='pick';off=0;sel=mode='';
       say(mine()?'전에 저장한 답을 불러왔습니다.':'');
     }
   }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
@@ -190,6 +194,7 @@ function draw(){
   $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
   $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
   if(view==='enter')return;
+  $('modes').hidden=all;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all?top().days:[];
@@ -208,10 +213,11 @@ function draw(){
   const s=sel?who(sel):[],g=sel?fans(sel):[],[mo,ml]=[1,2].map(i=>mine()?.[i].filter(k=>k>=today).length);
   $('detail').textContent=sel?`${short(sel)}\n가능: ${g.join(', ')||'없음'}\n불가능: ${s.join(', ')||'없음'}`
     :all?(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')
-    :!mine()?'아직 답하지 않았습니다. 날짜를 누르면 아래에서 고를 수 있습니다.':`내가 불가능한 날 ${mo}일, 가능한 날 ${ml}일`;
+    :!mine()?'아직 답하지 않았습니다. 위에서 가능이나 불가능을 누르고 날짜를 고르세요.':`내가 불가능한 날 ${mo}일, 가능한 날 ${ml}일`;
   $('del').disabled=busy||!mine();$('none').disabled=$('rename').disabled=busy;
-  for(const[id,v]of[['mkoff','off'],['mklike','like']]){$(id).disabled=busy||!sel;$(id).setAttribute('aria-pressed',!!sel&&state(sel)===v)}
-  $('done').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
+  for(const[id,v]of[['mkview',''],['mklike','like'],['mkoff','off']]){$(id).disabled=busy;$(id).setAttribute('aria-pressed',mode===v)}
+  $('hint').textContent=mode?`${mode==='like'?'가능한':'불가능한'} 날 선택 중. 다시 누르면 해제됩니다.`:'가능이나 불가능을 누른 뒤 날짜를 고르세요.';
+  $('done').disabled=$('reset').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
   if(!all)return;
   const b=best();
   $('best').textContent=!P.length?'답이 들어오면 나옵니다.':(b.min?`이 달에는 없습니다. ${b.min}명만 불가능한 날: `:'')+b.days.map(short).join(', ');
@@ -223,21 +229,21 @@ function draw(){
 $('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};
 $('days').onclick=e=>{
   const k=e.target.closest('button')?.dataset.k;if(!k)return;
-  sel=k;draw();
+  sel=k;if(view==='pick'&&mode)mark(mode);else draw();
 };
-// 같은 버튼을 다시 누르면 해제한다.
+// 누른 날을 v로 고른다. 이미 v인 날이면 해제한다.
 const mark=v=>{
   if(!sel||busy)return;
   const to=state(sel)===v?'':v;
   if(to===saved(sel))want.delete(sel);else want.set(sel,to);
   say(want.size?'아직 저장하지 않았습니다. 다 고르면 선택 완료를 누르세요.':'');draw();
 };
-$('mkoff').onclick=()=>mark('off');
-$('mklike').onclick=()=>mark('like');
+for(const[id,v]of[['mkview',''],['mklike','like'],['mkoff','off']])$(id).onclick=()=>{mode=v;sel='';draw()};
 $('done').onclick=()=>{
   const l=v=>[...want].filter(x=>x[1]===v).map(x=>x[0]).sort().map(short).join(', ');
   ask('선택하시겠습니까?',[['like','가능'],['off','불가능'],['','선택 해제']].filter(x=>l(x[0])).map(x=>`${x[1]}: ${l(x[0])}`).join('\n'),()=>push());
 };
+$('reset').onclick=()=>ask('선택을 초기화하시겠습니까?',`아직 저장하지 않은 ${want.size}일의 선택을 모두 지웁니다. 이미 저장한 답은 그대로 둡니다.`,()=>{want.clear();sel='';say('선택을 초기화했습니다.');draw()});
 $('none').onclick=()=>ask('불가능한 날이 없습니까?','불가능한 날이 없다고 저장합니다. 전에 저장한 불가능한 날과 아직 저장하지 않은 선택은 지워지고, 저장한 가능한 날은 그대로 둡니다.',()=>push(true));
 $('del').onclick=()=>ask('내 답을 삭제하시겠습니까?','저장한 답이 지워지고 아직 답하지 않은 사람으로 표시됩니다.',erase);
 $('yes').onclick=()=>{const fn=onYes;$('ask').close();fn?.()};
@@ -252,7 +258,7 @@ async function erase(){
 const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
 const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
 $('rename').onclick=leave;
-$('tpick').onclick=()=>{view='pick';sel='';draw()};
+$('tpick').onclick=()=>{view='pick';sel=mode='';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
 $('reload').onclick=refresh;
 $('retry').onclick=()=>again?.();
