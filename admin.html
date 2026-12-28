@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모임 관리</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1f5fc4,#2a62bd);--sky:light-dark(#d9edff,#17324d);--star:light-dark(#8a4b00,#ffc65c);--soft:light-dark(#fde9e6,#3b1f1c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:28px 16px 24px}
+header>div,main{max-width:680px;margin:auto}
+main{padding:20px 0 48px;width:calc(100% - 32px)}
+h1{font:400 clamp(34px,8vw,48px)/1.05 "Black Han Sans","Malgun Gothic",sans-serif;margin:0 0 8px}
+header p{margin:0;font-size:17px}
+h2{font-size:20px;line-height:1.3;margin:28px 0 8px}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px}
+textarea{min-height:130px;resize:vertical}
+button{font:inherit;font-weight:600;color:inherit;background:none;border:1px solid var(--mute);border-radius:6px;min-height:44px;padding:8px 16px;cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--sat);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.tags{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#status{font-weight:600;margin:12px 0 0;min-height:25px}
+select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:0;text-overflow:ellipsis}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.bar h1{margin:0}
+.bar:has(#home:not([hidden])) h1{font-size:clamp(25px,8vw,48px)}
+#home{flex:none;background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
+#home:focus-visible{outline:3px solid #fff;outline-offset:2px}
+dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+dialog h2{margin:0 0 12px}
+dialog p{white-space:pre-line}
+dialog button{flex:1}
+#people{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+#people li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}
+#people small{display:block;color:var(--mute);font-size:14px}
+#people button{flex:none}
+.warn{color:var(--sun);font-size:14px}
+#aske{color:var(--sun);font-weight:600;margin:8px 0 0}
+#enter~#status{margin-bottom:12px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<header><div><div class="bar"><h1>모임 관리</h1><button id="home" hidden>나가기</button></div><p id="guide">관리자 비밀번호를 적으세요</p></div></header>
+<main>
+<form id="enter"><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off">
+<div class="row"><button class="main" id="go">들어가기</button></div></form>
+<p id="status" role="status"></p>
+<div id="inside" hidden>
+<label for="meets">모임</label><select id="meets"></select>
+<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mname">이름 바꾸기</button><button id="mhide"></button><button id="reload">새로고침</button></div>
+<section id="roster">
+<h2 id="ptitle"></h2><ul id="people"></ul>
+<form id="add"><h2>명단에 추가</h2><label for="lines">이름과 번호 4자리를 한 줄에 한 명씩 적으세요</label><textarea id="lines" placeholder="홍길동 1234&#10;김철수 5678" autocomplete="off" spellcheck="false"></textarea>
+<div class="row"><button class="main" id="addgo">추가</button></div></form>
+</section>
+</div>
+<dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
+<dialog id="one" aria-labelledby="onet"><h2 id="onet"></h2><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">답 비우기</button><button id="oremove">명단에서 빼기</button><button id="oclose">닫기</button></div></dialog>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
+// 비밀번호는 이 화면이 열려 있는 동안만 기억하고 브라우저에 저장하지 않는다.
+let pass='',meetings=[],cur='',who='',busy=false,onYes=null;
+const STOP={wrongPw:'비밀번호가 맞지 않습니다.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noSetup:'관리자 비밀번호가 아직 설정되지 않았습니다. Apps Script의 스크립트 속성에 ADMIN_PW를 넣으세요.'};
+const say=t=>{$('status').textContent=t};
+const meet=()=>meetings.find(m=>m.name===cur);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+// 처리에 성공하면 true, 실패하면 이유(글자)를 돌려준다.
+async function run(act,arg,done){
+  if(busy)return'처리 중입니다. 잠시 기다리세요.';
+  busy=true;say('처리하는 중입니다.');draw();
+  let out=true;
+  try{
+    const r=await(await fetch(API,{method:'POST',body:JSON.stringify({fn:'admin',args:[pass,act,arg||{}]})})).json();
+    if(r.error)throw Error(r.error);
+    if(r.ok.stop)throw Error(STOP[r.ok.stop]);
+    meetings=r.ok.meetings;
+    if(arg?.go)cur=arg.go;
+    if(!meet())cur=meetings[0]?.name||'';
+    say(done||'');
+  }catch(e){out=e.message||String(e);say(out)}
+  busy=false;draw();return out;
+}
+function draw(){
+  const m=meet();
+  $('go').disabled=busy;
+  for(const b of document.querySelectorAll('#inside button,#inside select,#yes,#no,#one button'))b.disabled=busy;
+  if($('inside').hidden)return;
+  $('meets').replaceChildren(...(meetings.length?meetings.map(x=>new Option(x.name+(x.hidden?' (숨김)':''),x.name)):[new Option('아직 모임이 없습니다','')]));
+  $('meets').value=cur;
+  $('mname').hidden=$('mhide').hidden=$('roster').hidden=!m;
+  if(!m)return;
+  $('mhide').textContent=m.hidden?'목록에 다시 보이기':'목록에서 숨기기';
+  $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>p.time).length}명`;
+  $('people').replaceChildren(...m.people.map(p=>{
+    const li=el('li'),b=el('button','관리'),d=el('div'),n=el('strong',p.name);
+    if(!p.code)n.append(' ',el('span','번호 없음','warn'));
+    if(p.locked)n.append(' ',el('span','잠김','warn'));
+    d.append(n,el('small',p.time?`${p.time.slice(0,16)} 저장, 가능 ${p.can}일, 불가능 ${p.off}일`:'아직 답하지 않음'));
+    b.setAttribute('aria-label',`${p.name} 관리`);b.disabled=busy;b.onclick=()=>open(p.name);
+    li.append(d,b);return li;
+  }));
+}
+// 확인하거나 한 줄을 입력받는다. fn이 글자를 돌려주면 창을 닫지 않고 그 이유를 보여 준다.
+function ask({title,text='',label='',value='',code=false,yes='예',no='아니오'},fn){
+  $('askt').textContent=title;$('askp').textContent=text;$('askp').hidden=!text;$('askb').hidden=!label;$('askl').textContent=label;$('aske').textContent='';
+  $('aski').value=value;$('aski').inputMode=code?'numeric':'text';$('aski').maxLength=code?4:50;
+  $('yes').textContent=yes;$('no').textContent=no;onYes=fn;$('ask').showModal();if(label)$('aski').focus();else $('no').focus();
+}
+$('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const r=await onYes($('aski').value.trim());if(r===true)$('ask').close();else $('aske').textContent=r};
+$('no').onclick=()=>$('ask').close();
+$('ask').oncancel=$('one').oncancel=e=>{if(busy)e.preventDefault()};
+$('enter').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  pass=$('pw').value;if(!pass){say('비밀번호를 적어 주세요.');$('pw').focus();return}
+  const r=await run('list');$('pw').value='';
+  if(r!==true){pass='';$('pw').focus();return}
+  $('enter').hidden=true;$('inside').hidden=$('home').hidden=false;$('guide').textContent='모임을 만들고 명단과 번호를 관리하세요';draw();
+};
+$('home').onclick=()=>{if(busy)return;pass=cur='';meetings=[];$('lines').value='';$('people').replaceChildren();$('enter').hidden=false;$('inside').hidden=$('home').hidden=true;$('guide').textContent='관리자 비밀번호를 적으세요';say('')};
+$('meets').onchange=e=>{cur=e.target.value;$('lines').value='';say('');draw()};
+$('reload').onclick=()=>run('list');
+$('madd').onclick=()=>ask({title:'새 모임',label:'모임 이름',yes:'만들기',no:'취소'},v=>run('addMeeting',{name:v,go:v.replace(/\s+/g,' ')},'모임을 만들었습니다. 아래에서 명단을 추가하세요.'));
+$('mname').onclick=()=>ask({title:'모임 이름 바꾸기',label:'새 이름',value:cur,yes:'바꾸기',no:'취소'},v=>run('renameMeeting',{meeting:cur,newName:v,go:v.replace(/\s+/g,' ')},'모임 이름을 바꿨습니다.'));
+$('mhide').onclick=()=>{
+  const m=meet(),h=!m.hidden;
+  ask({title:h?'목록에서 숨기시겠습니까?':'목록에 다시 보이시겠습니까?',text:h?`${m.name}이(가) 참여자 화면에서 사라지고 들어갈 수 없게 됩니다. 명단과 답은 그대로 남습니다.`:`참여자가 ${m.name}에 다시 들어갈 수 있습니다.`},()=>run('hideMeeting',{meeting:m.name,hidden:h},h?'모임을 숨겼습니다.':'모임을 다시 보이게 했습니다.'));
+};
+$('add').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const people=[],bad=[];
+  for(const s of $('lines').value.split('\n').map(x=>x.trim()).filter(Boolean)){const q=s.match(/^(.+?)[\s,]+(\d{4})$/);q?people.push([q[1].trim(),q[2]]):bad.push(s)}
+  if(bad.length)return say(`이름과 번호 4자리를 확인하세요: ${bad.join(' / ')}`);
+  if(!people.length)return say('추가할 사람을 적어 주세요.');
+  if(await run('addPeople',{meeting:cur,people},`${people.length}명을 추가했습니다.`)===true)$('lines').value='';
+};
+function open(name){
+  who=name;const p=meet().people.find(x=>x.name===name);
+  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n답: ${p.time?`가능 ${p.can}일, 불가능 ${p.off}일`:'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
+  $('ounlock').hidden=!p.locked;$('oclear').hidden=!p.time;$('one').showModal();
+}
+const act=(id,o,fn)=>{$(id).onclick=()=>{$('one').close();ask(o(),fn)}};
+const arg=x=>({meeting:cur,name:who,...x});
+act('oname',()=>({title:'이름 고치기',text:'답과 번호는 그대로 남습니다.',label:'새 이름',value:who,yes:'고치기',no:'취소'}),v=>run('renamePerson',arg({newName:v}),'이름을 고쳤습니다.'));
+act('ocode',()=>({title:`${who} 번호 바꾸기`,label:'새 번호 4자리',code:true,yes:'바꾸기',no:'취소'}),v=>/^\d{4}$/.test(v)?run('setCode',arg({code:v}),'번호를 바꿨습니다.'):'숫자 4자리로 적으세요.');
+act('oclear',()=>({title:'답을 비우시겠습니까?',text:`${who}의 가능한 날과 불가능한 날을 모두 지웁니다. 이름과 번호는 남습니다.`}),()=>run('clearPerson',arg(),'답을 비웠습니다.'));
+act('oremove',()=>({title:'명단에서 빼시겠습니까?',text:`${who}의 이름, 번호, 답을 모두 지웁니다.`}),()=>run('removePerson',arg(),'명단에서 뺐습니다.'));
+$('ounlock').onclick=()=>{$('one').close();run('unlock',arg(),'잠금을 풀었습니다.')};
+$('oclose').onclick=()=>$('one').close();
+}
+</script>
+</body>
+</html>
