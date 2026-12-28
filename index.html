@@ -51,6 +51,11 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .days .m-like{--mine:var(--like)}
 .days .mix{box-shadow:inset 0 0 0 3px var(--mine)}
 .days .want{outline:2px dashed var(--mine,var(--mute));outline-offset:-4px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.bar h1{margin:0}
+.bar:has(#home:not([hidden])) h1{font-size:clamp(25px,8vw,48px)}
+#home{flex:none;background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
+#home:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .modes button{padding:8px 4px}
 #hint{margin:8px 0 16px}
@@ -68,7 +73,7 @@ dialog button{flex:1}
 </style>
 </head>
 <body>
-<header><div><h1>우리 언제 만날까?</h1><p id="guide">모임, 비밀번호, 이름을 적고 들어오세요</p></div></header>
+<header><div><div class="bar"><h1>우리 언제 만날까?</h1><button id="home" hidden>처음으로</button></div><p id="guide">모임, 비밀번호, 이름을 적고 들어오세요</p></div></header>
 <main>
 <form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
 <label for="pw">모임 비밀번호</label><input id="pw" type="password" autocomplete="new-password">
@@ -86,14 +91,13 @@ dialog button{flex:1}
 <button id="retry" hidden>다시 시도</button>
 <section id="pick" hidden>
 <div class="row"><button class="main" id="done">선택 완료</button><button id="reset">선택 초기화</button></div>
-<div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 일정 다시 정하기</button></div>
+<div class="row" style="margin-top:28px"><button id="alllike">전부 가능</button><button id="alloff">전부 불가능</button><button id="del">내 일정 다시 정하기</button></div>
 </section>
 <section id="all" hidden>
 <h2><span class="star" aria-hidden="true">★</span> 유력한 날</h2><p id="top"></p>
 <div class="row"><button id="reload">새로고침</button></div>
 <h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
 <h2>아직 답하지 않은 사람</h2><p id="wait"></p>
-<div class="row"><button id="rename2">다른 모임으로</button></div>
 </section>
 <dialog id="ask" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button class="main" id="yes">예</button><button id="no">아니오</button></div></dialog>
 </main>
@@ -141,12 +145,12 @@ function top(){
 const topText=()=>{const p=top();return p.n?`${p.days.map(short).join(', ')} (${p.n}명 가능${p.c?`, ${p.c}명 불가능`:''})`:''};
 // 예, 아니오를 묻는다. 예를 누를 때만 fn을 부른다.
 function ask(title,text,fn){$('askt').textContent=title;$('askp').textContent=text;onYes=fn;$('ask').showModal()}
-// 고른 날을 저장한다. none이면 불가능한 날이 없다고 저장한다.
-async function push(none){
+// 고른 날을 저장한다.
+async function push(){
   if(busy)return;
   busy=true;say('저장 중입니다.');draw();
-  try{take(await call('save',meet,pass,me,none?[]:next('off'),none?mine()?.[2]||[]:next('like')));want.clear();sel='';say('저장했습니다. 그대로 나가도 됩니다.')}
-  catch(e){say(`저장하지 못했습니다. ${why(e)}`,()=>push(none))}
+  try{take(await call('save',meet,pass,me,next('off'),next('like')));want.clear();sel='';say('저장했습니다. 그대로 나가도 됩니다.')}
+  catch(e){say(`저장하지 못했습니다. ${why(e)}`,push)}
   busy=false;draw();
 }
 async function refresh(){
@@ -184,7 +188,7 @@ async function enter(){
 }
 function draw(){
   const all=view==='all',[y,m]=ym();
-  $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
+  $('enter').hidden=view!=='enter';$('home').hidden=view==='enter';$('home').disabled=busy;$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
   $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
   if(view==='enter')return;
   $('modes').hidden=all;
@@ -215,7 +219,7 @@ function draw(){
   $('detail').textContent=!all?(mine()||want.size?`내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
     :sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${fans(sel).join(', ')||'없음'}\n불가능: ${who(sel).join(', ')||'없음'}`
     :(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')+(mine()?'':'\n내 답이 아직 없습니다. 내 날짜 고르기에서 골라 주세요.');
-  $('del').disabled=busy||!mine();$('none').disabled=$('rename').disabled=busy;
+  $('del').disabled=busy||!mine();$('alllike').disabled=$('alloff').disabled=busy;
   for(const[id,v]of[['mklike','like'],['mkoff','off']]){$(id).disabled=busy;$(id).setAttribute('aria-pressed',mode===v)}
   $('hint').textContent=`${mode==='like'?'가능한':'불가능한'} 날을 누르세요. 다시 누르면 해제됩니다.`;
   $('done').disabled=$('reset').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
@@ -239,11 +243,25 @@ const mark=v=>{
 };
 for(const[id,v]of[['mklike','like'],['mkoff','off']])$(id).onclick=()=>{mode=v;sel='';draw()};
 $('done').onclick=()=>{
-  const l=v=>[...want].filter(x=>x[1]===v).map(x=>x[0]).sort().map(short).join(', ');
+  // 한 달을 전부 고른 경우에는 날짜 대신 '1월 전부'로 줄여 보여 준다.
+  const l=v=>{
+    const by={};for(const[k,x]of want)if(x===v)(by[k.slice(0,7)]??=[]).push(k);
+    return Object.keys(by).sort().map(q=>{const[y,m]=q.split('-').map(Number),n=new Date(y,m,0).getDate();
+      const open=Array.from({length:n},(_,i)=>iso(y,m-1,i+1)).filter(k=>k>=today).length;
+      return by[q].length===open?`${m}월 전부`:by[q].sort().map(short).join(', ')}).join(', ');
+  };
   ask('선택하시겠습니까?',[['like','가능'],['off','불가능'],['','선택 해제']].filter(x=>l(x[0])).map(x=>`${x[1]}: ${l(x[0])}`).join('\n'),()=>push());
 };
 $('reset').onclick=()=>ask('선택을 초기화하시겠습니까?',`아직 저장하지 않은 ${want.size}일의 선택을 모두 지웁니다. 이미 저장한 답은 그대로 둡니다.`,()=>{want.clear();sel='';say('선택을 초기화했습니다.');draw()});
-$('none').onclick=()=>ask('불가능한 날이 없습니까?','불가능한 날이 없다고 저장합니다. 전에 저장한 불가능한 날과 아직 저장하지 않은 선택은 지워지고, 저장한 가능한 날은 그대로 둡니다.',()=>push(true));
+// 보고 있는 달의 모든 날을 v로 고른다. 저장은 선택 완료에서 한다.
+const whole=v=>{
+  if(busy)return;
+  for(const k of monthDays())if(saved(k)===v)want.delete(k);else want.set(k,v);
+  mode=v;const t=`${ym()[1]+1}월의 모든 날을 ${v==='like'?'가능':'불가능'}으로 골랐습니다.`;
+  say(want.size?`${t} 뺄 날은 다시 누르고, 다 고르면 선택 완료를 누르세요.`:`${t} 이미 그렇게 저장되어 있습니다.`);draw();
+};
+$('alllike').onclick=()=>whole('like');
+$('alloff').onclick=()=>whole('off');
 $('del').onclick=()=>ask('내 일정을 다시 정하시겠습니까?','고른 날짜를 모두 비우고 다시 고릅니다.',erase);
 $('yes').onclick=()=>{const fn=onYes;$('ask').close();fn?.()};
 $('no').onclick=()=>$('ask').close();
@@ -256,7 +274,7 @@ async function erase(){
 }
 const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
 const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
-$('rename').onclick=$('rename2').onclick=leave;
+$('home').onclick=leave;
 $('tpick').onclick=()=>{view='pick';sel='';mode='like';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
 $('reload').onclick=refresh;
