@@ -63,7 +63,7 @@ dialog button{flex:1}
 <header><div><h1>우리 언제 만날까?</h1><p id="guide">모임, 비밀번호, 이름을 적고 들어오세요</p></div></header>
 <main>
 <form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
-<label for="pw">모임 비밀번호</label><input id="pw" type="password" autocomplete="off">
+<label for="pw">모임 비밀번호</label><input id="pw" type="password" autocomplete="new-password">
 <label for="name" style="margin-top:16px">이름</label><input id="name" maxlength="20" autocomplete="off" placeholder="모임 명단에 있는 이름">
 <div class="row"><button class="main" id="go">들어가기</button></div></form>
 <div id="inside" hidden>
@@ -92,7 +92,7 @@ dialog button{flex:1}
 </main>
 <script>
 {
-const $=i=>document.getElementById(i),KEY='meetday-last',W='일월화수목금토';
+const $=i=>document.getElementById(i),W='일월화수목금토';
 const now=new Date(),pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 // 2027년만 고른다. 2027년이 되면 지난 날은 자동으로 막힌다.
@@ -158,14 +158,14 @@ async function refresh(){
   catch(e){say(`불러오지 못했습니다. ${why(e)}`,refresh)}
   draw();
 }
-let last={};
+// 입장 칸은 늘 빈 상태로 시작한다. 브라우저에 아무것도 저장하지 않는다.
+const blank=()=>{for(const i of['meets','pw','name'])$(i).value=''};
 async function list(){
   $('go').disabled=$('meets').disabled=true;say('모임을 불러오는 중입니다.');
   try{
     const L=await call('meetings');
-    const want=L.length===1?L[0]:meet||last.meet;
     $('meets').replaceChildren(new Option('모임을 고르세요',''),...L.map(n=>new Option(n,n)));
-    $('meets').value=L.includes(want)?want:'';$('meets').disabled=!L.length;
+    $('meets').disabled=!L.length;
     $('go').disabled=!L.length;say(L.length?'':'아직 만든 모임이 없습니다.',L.length?null:list);
   }catch(e){say(`모임을 불러오지 못했습니다. ${why(e)}`,list)}
 }
@@ -179,9 +179,8 @@ async function enter(){
       say(STOP[r.stop]);
       if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
     }else{
-      take(r);meet=m;pass=p;$('pw').value='';view='pick';off=0;sel='';
+      take(r);meet=m;pass=p;blank();view='pick';off=0;sel='';
       say(mine()?'전에 저장한 답을 불러왔습니다.':'');
-      last={meet,name:me};try{localStorage.setItem(KEY,JSON.stringify(last))}catch{}
     }
   }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
   $('go').disabled=false;draw();
@@ -250,7 +249,7 @@ async function erase(){
   catch(e){say(`삭제하지 못했습니다. ${why(e)}`,erase)}
   busy=false;draw();
 }
-const out=()=>{me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
+const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
 const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
 $('rename').onclick=leave;
 $('tpick').onclick=()=>{view='pick';sel='';draw()};
@@ -266,8 +265,11 @@ $('share').onclick=async()=>{
 };
 addEventListener('beforeunload',e=>{if(want.size)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='all')refresh()});
-try{last=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-$('name').value=last.name||'';
+// 이전 버전이 저장해 둔 모임과 이름을 지운다.
+try{localStorage.removeItem('meetday-last')}catch{}
+// 뒤로 가기로 돌아왔을 때 브라우저가 되살린 값도 비운다.
+addEventListener('pageshow',()=>{if(view==='enter')blank()});
+blank();
 draw();list();
 }
 </script>
