@@ -29,10 +29,11 @@ button:disabled{opacity:.35;cursor:default}
 .tags{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
 select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:0;text-overflow:ellipsis}
-.bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.bar h1{font-size:clamp(25px,8vw,48px)}
-.nav{flex:none;display:grid;gap:8px}
-.nav button{background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.bar h1{font-size:clamp(21px,6.8vw,48px);margin:0}
+.nav{flex:none;display:flex;gap:6px}
+.nav button{position:relative;background:transparent;border-color:#fff;color:#fff;font-size:13px;line-height:1;padding:0 8px;min-height:32px;white-space:nowrap}
+.nav button::after{content:"";position:absolute;inset:-7px -3px}
 .nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
@@ -55,7 +56,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 </style>
 </head>
 <body>
-<header><div class="bar"><div><h1>모임 관리</h1><p id="guide">관리자 비밀번호를 적으세요</p></div><div class="nav"><button id="home">나가기</button></div></div></header>
+<header><div><div class="bar"><h1>모임 관리</h1><div class="nav"><button id="home">나가기</button></div></div><p id="guide">관리자 비밀번호를 적으세요</p></div></header>
 <main>
 <form id="enter"><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off">
 <div class="row"><button class="main" id="go">들어가기</button></div></form>
