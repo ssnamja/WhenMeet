@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리 언제 만날까?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--soft:light-dark(#fde9e6,#3b1f1c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:28px 16px 24px}
+header>div,main{max-width:680px;margin:auto}
+main{padding:20px 0 48px;width:calc(100% - 32px)}
+h1{font:400 clamp(34px,8vw,48px)/1.05 "Black Han Sans","Malgun Gothic",sans-serif;margin:0 0 8px}
+header p{margin:0;font-size:17px}
+h2{font-size:20px;line-height:1.3;margin:28px 0 8px}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px}
+textarea{min-height:130px;resize:vertical}
+button{font:inherit;font-weight:600;color:inherit;background:none;border:1px solid var(--mute);border-radius:6px;min-height:44px;padding:8px 16px;cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--sat);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:20px}
+.tabs button{border-radius:0;border-width:0 0 1px}
+.tabs [aria-pressed=true]{border-bottom:4px solid var(--red)}
+.month{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.month strong{font:400 26px/1.1 "Black Han Sans","Malgun Gothic",sans-serif}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week span{text-align:center;font-size:14px;font-weight:600;padding:6px 0;border-bottom:2px solid var(--ink)}
+.days>*{min-height:62px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px}
+.days small{font-size:13px;line-height:1.2;font-weight:600}
+.sun{color:var(--sun)}.sat{color:var(--sat)}
+.days .some{background:var(--soft)}
+.days .off{background:var(--red);color:#fff}
+.days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
+#detail{border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
+#status{font-weight:600;margin:12px 0 0;min-height:25px}
+select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
+#people{list-style:none;margin:0;padding:0}
+#people li{border-bottom:1px solid var(--line);padding:8px 0}
+</style>
+</head>
+<body>
+<header><div><h1>우리 언제 만날까?</h1><p id="guide">모임, 비밀번호, 이름을 적고 들어오세요</p></div></header>
+<main>
+<form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
+<label for="pw">모임 비밀번호</label><input id="pw" type="password" autocomplete="off">
+<label for="name" style="margin-top:16px">이름</label><input id="name" maxlength="20" autocomplete="off" placeholder="모임 명단에 있는 이름">
+<div class="row"><button class="main" id="go">들어가기</button></div></form>
+<div id="inside" hidden>
+<div class="tabs"><button id="tpick">내 날짜 고르기</button><button id="tall">모두 보기</button></div>
+<div class="month"><button id="prev" aria-label="이전 달">이전</button><strong id="mon" aria-live="polite"></strong><button id="next" aria-label="다음 달">다음</button></div>
+<div class="week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+<div class="days" id="days"></div>
+<p id="detail" aria-live="polite"></p>
+</div>
+<p id="status" role="status"></p>
+<button id="retry" hidden>다시 시도</button>
+<section id="pick" hidden>
+<div class="row"><button class="main" id="none">안 되는 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 답 삭제</button></div>
+</section>
+<section id="all" hidden>
+<h2>모두 되는 날</h2><p id="best"></p>
+<div class="row"><button class="main" id="share">정리 결과 복사</button><button id="reload">새로고침</button></div>
+<div id="manual" hidden><label for="out" style="margin-top:12px">아래 글을 길게 눌러 복사하세요</label><textarea id="out" readonly></textarea></div>
+<h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
+<h2>아직 답하지 않은 사람</h2><p id="wait"></p>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='meetday-last',W='일월화수목금토';
+const now=new Date(),pad=n=>String(n).padStart(2,'0');
+const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+// 2027년만 고른다. 2027년이 되면 지난 날은 자동으로 막힌다.
+const YEAR=2027,real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>iso(YEAR,0,1)?real:iso(YEAR,0,1);
+const M0=now.getFullYear()===YEAR?now.getMonth():0;
+// server: 시트에 저장된 모두의 답. picks: 내 답, null이면 아직 답하지 않음.
+let meet='',me='',pass='',members=[],view='enter',server=[],picks=null,off=0,sel='',dirty=false,busySave=false,again=null;
+// Apps Script 안에서는 바로 부르고, 다른 곳에 올린 화면에서는 인터넷으로 부른다.
+const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
+const remote=async(fn,args)=>{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({fn,args})})).json();if(r.error)throw Error(r.error);return r.ok};
+const call=(fn,...a)=>typeof google==='undefined'||!google.script?remote(fn,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+const why=e=>`이유: ${e?.message||e}`;
+// 명단 확인을 통과한 응답만 받아들인다.
+const STOP={denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'이 모임은 아직 비밀번호가 없습니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어진 모임입니다. 새로고침한 뒤 다시 고르세요.'};
+const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members;server=r.people};
+const waiting=()=>{const a=everyone().map(p=>p[0]);return members.filter(n=>!a.includes(n))};
+const everyone=()=>{const o=server.filter(p=>p[0]!==me);return me&&picks?[...o,[me,picks]]:o};
+const who=k=>everyone().filter(p=>p[1].includes(k)).map(p=>p[0]);
+const ym=()=>{return[YEAR,M0+off]};
+const short=k=>{const[y,m,d]=k.split('-').map(Number);return`${m}/${d}(${W[new Date(y,m-1,d).getDay()]})`};
+const monthDays=()=>{const[y,m]=ym(),n=new Date(y,m+1,0).getDate();return Array.from({length:n},(_,i)=>iso(y,m,i+1)).filter(k=>k>=today)};
+const say=(t,retry)=>{$('status').textContent=t;again=retry||null;$('retry').hidden=!retry};
+function best(){
+  const l=monthDays().map(k=>[k,who(k).length]),min=Math.min(...l.map(x=>x[1]));
+  return{min,days:l.filter(x=>x[1]===min).map(x=>x[0])};
+}
+function summary(){
+  const[y,m]=ym(),b=best(),bad=monthDays().filter(k=>who(k).length);
+  const w=waiting();
+  return[`[${meet}] ${y}년 ${m+1}월, ${members.length}명 중 ${everyone().length}명 답함`,
+    (b.min?`모두 되는 날 없음. ${b.min}명만 안 되는 날: `:'모두 되는 날: ')+b.days.map(short).join(', '),
+    ...(bad.length?['','안 되는 사람',...bad.map(k=>`${short(k)} ${who(k).join(', ')}`)]:[]),
+    ...(w.length?['',`아직 답하지 않은 사람: ${w.join(', ')}`]:[])].join('\n');
+}
+// 누를 때마다 바로 저장한다. 저장 중에 또 누르면 끝난 뒤 마지막 상태를 한 번 더 보낸다.
+async function push(){
+  dirty=true;if(busySave)return;
+  busySave=true;say('저장 중입니다.');
+  try{
+    while(dirty){dirty=false;take(await call('save',meet,pass,me,[...picks]))}
+    say('저장했습니다. 그대로 나가도 됩니다.');
+  }catch(e){dirty=true;say(`저장하지 못했습니다. ${why(e)}`,push)}
+  busySave=false;draw();
+}
+async function refresh(){
+  if(busySave||dirty)return;
+  say('불러오는 중입니다.');
+  try{const r=await call('load',meet,pass,me);if(!busySave&&!dirty){take(r);say('')}}
+  catch(e){say(`불러오지 못했습니다. ${why(e)}`,refresh)}
+  draw();
+}
+let last={};
+async function list(){
+  $('go').disabled=$('meets').disabled=true;say('모임을 불러오는 중입니다.');
+  try{
+    const L=await call('meetings');
+    const want=L.length===1?L[0]:meet||last.meet;
+    $('meets').replaceChildren(new Option('모임을 고르세요',''),...L.map(n=>new Option(n,n)));
+    $('meets').value=L.includes(want)?want:'';$('meets').disabled=!L.length;
+    $('go').disabled=!L.length;say(L.length?'':'아직 만든 모임이 없습니다.',L.length?null:list);
+  }catch(e){say(`모임을 불러오지 못했습니다. ${why(e)}`,list)}
+}
+async function enter(){
+  const m=$('meets').value,p=$('pw').value.trim(),n=$('name').value.trim();
+  for(const[v,id,t]of[[m,'meets','모임을 골라 주세요.'],[p,'pw','비밀번호를 적어 주세요.'],[n,'name','이름을 적어 주세요.']])if(!v){say(t);$(id).focus();return}
+  $('go').disabled=true;say('확인하는 중입니다.');
+  try{
+    const r=await call('load',m,p,n);
+    if(r.stop){
+      say(STOP[r.stop]);
+      if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
+    }else{
+      take(r);meet=m;pass=p;$('pw').value='';view='pick';off=0;sel='';
+      const old=server.find(q=>q[0]===me);picks=old?[...old[1]]:null;
+      say(old?'전에 저장한 답을 불러왔습니다.':'');
+      last={meet,name:me};try{localStorage.setItem(KEY,JSON.stringify(last))}catch{}
+    }
+  }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
+  $('go').disabled=false;draw();
+}
+function draw(){
+  const all=view==='all',[y,m]=ym();
+  $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
+  $('guide').textContent=all?`${meet}: 날짜를 누르면 누가 안 되는지 보입니다`:view==='pick'?`${meet}: ${me}님, 안 되는 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
+  if(view==='enter')return;
+  $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
+  $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone();
+  const cells=Array.from({length:first},()=>document.createElement('span'));
+  for(let d=1;d<=n;d++){
+    const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:who(k).length,mine=!all&&!!picks?.includes(k);
+    b.type='button';b.dataset.k=k;b.disabled=k<today;b.append(d);
+    b.className=[w===0?'sun':w===6?'sat':'',mine||(all&&c&&c===P.length)?'off':c?'some':'',sel===k?'sel':''].join(' ');
+    b.setAttribute('aria-pressed',all?sel===k:mine);
+    b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${mine?', 나 안 됨':''}${c?`, 모두 ${c}명 안 됨`:''}`);
+    if(c){const e=document.createElement('small');e.textContent=`${c}명`;b.append(e)}
+    cells.push(b);
+  }
+  $('days').replaceChildren(...cells);
+  if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
+  const s=sel?who(sel):[],mineN=picks?.filter(k=>k>=today).length;
+  $('detail').textContent=sel?(s.length?`${short(sel)} 안 되는 사람: ${s.join(', ')}`:`${short(sel)} 안 되는 사람이 없습니다.`)
+    :all?(P.length?'날짜를 누르면 안 되는 사람이 나옵니다.':'아직 답한 사람이 없습니다.')
+    :!picks?'아직 답하지 않았습니다. 모두 되면 아래 버튼을 누르세요.':mineN?`내가 안 되는 날 ${mineN}일`:'안 되는 날이 없다고 답했습니다.';
+  $('del').disabled=!picks;
+  if(!all)return;
+  const b=best();
+  $('best').textContent=!P.length?'답이 들어오면 나옵니다.':(b.min?`이 달에는 없습니다. ${b.min}명만 안 되는 날: `:'')+b.days.map(short).join(', ');
+  $('share').disabled=!P.length;$('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
+  $('people').replaceChildren(...P.map(([a,d])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length;li.textContent=c?`${a}: 안 되는 날 ${c}일`:`${a}: 모두 됨`;return li}));
+  $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
+}
+$('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};
+$('days').onclick=e=>{
+  const k=e.target.closest('button')?.dataset.k;if(!k)return;
+  sel=k;
+  if(view==='pick'){picks=picks||[];picks=picks.includes(k)?picks.filter(x=>x!==k):[...picks,k];push()}
+  draw();
+};
+$('none').onclick=()=>{picks=[];sel='';push();draw()};
+$('del').onclick=async()=>{
+  if(busySave)return;
+  busySave=true;$('del').disabled=true;say('삭제하는 중입니다.');
+  try{take(await call('remove',meet,pass,me));picks=null;sel='';dirty=false;say('내 답을 삭제했습니다.')}catch(e){say('삭제하지 못했습니다. 다시 눌러 주세요.')}
+  busySave=false;if(dirty&&picks)push();draw();
+};
+const leave=()=>{if(busySave||dirty)return;me='';pass='';members=[];server=[];picks=null;sel='';view='enter';draw();list()};
+$('rename').onclick=leave;
+$('tpick').onclick=()=>{view='pick';sel='';draw()};
+$('tall').onclick=()=>{view='all';sel='';draw();refresh()};
+$('reload').onclick=refresh;
+$('retry').onclick=()=>again?.();
+$('prev').onclick=()=>{off--;sel='';draw()};
+$('next').onclick=()=>{off++;sel='';draw()};
+$('share').onclick=async()=>{
+  const t=summary();$('manual').hidden=true;
+  try{await navigator.clipboard.writeText(t);say('정리 결과를 복사했습니다. 톡방에 붙여 넣으세요.')}
+  catch{$('out').value=t;$('manual').hidden=false;$('out').focus();$('out').select()}
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='all')refresh()});
+try{last=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+$('name').value=last.name||'';
+draw();list();
+}
+</script>
+</body>
+</html>
