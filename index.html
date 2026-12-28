@@ -215,8 +215,9 @@ function draw(){
   }
   $('days').replaceChildren(...cells);
   if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
-  const mineOn=v=>next(v).filter(k=>k>=today).length;
-  $('detail').textContent=!all?(mine()||want.size?`내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
+  // 일수는 달력처럼 보고 있는 달만 센다.
+  const inMonth=a=>a.filter(k=>k>=today&&k.startsWith(iso(y,m,1).slice(0,7))).length,mineOn=v=>inMonth(next(v));
+  $('detail').textContent=!all?(mine()||want.size?`${m+1}월에 내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
     :sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${fans(sel).join(', ')||'없음'}\n불가능: ${who(sel).join(', ')||'없음'}`
     :(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')+(mine()?'':'\n내 답이 아직 없습니다. 내 날짜 고르기에서 골라 주세요.');
   $('del').disabled=busy||!mine();$('alllike').disabled=$('alloff').disabled=busy;
@@ -226,7 +227,7 @@ function draw(){
   if(!all)return;
   $('top').textContent=topText()||'이 달에는 두 명 이상 가능하다고 한 날이 아직 없습니다.';
   $('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
-  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length,h=e.filter(k=>k>=today).length;li.textContent=`${a}: ${h?`가능한 날 ${h}일, `:''}${c?`불가능한 날 ${c}일`:'불가능한 날 없음'}`;return li}));
+  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=inMonth(d),h=inMonth(e);li.textContent=`${a}: ${m+1}월 ${[h&&`가능 ${h}일`,c&&`불가능 ${c}일`].filter(Boolean).join(', ')||'고른 날 없음'}`;return li}));
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
 }
 $('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};

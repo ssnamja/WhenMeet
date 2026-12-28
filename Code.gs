@@ -286,6 +286,16 @@ function adminActs_() {
   };
 }
 
+// 고른 날을 달마다 센다: { '2027-01': [가능 일수, 불가능 일수] }
+function months_(p) {
+  const out = {};
+  [p.can, p.off].forEach((days, i) => days.forEach(d => {
+    const k = d.slice(0, 7);
+    (out[k] = out[k] || [0, 0])[i]++;
+  }));
+  return out;
+}
+
 function overview_() {
   const all = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isRoster_)
     .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), list: list_(sh) }));
@@ -295,7 +305,7 @@ function overview_() {
     name: m.name,
     hidden: m.hidden,
     people: m.list.map(p => ({
-      name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length,
+      name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length, months: months_(p),
       locked: Number(fails[slot_(m.name, p.name)] || 0) >= MAX_FAIL,
     })),
   }));

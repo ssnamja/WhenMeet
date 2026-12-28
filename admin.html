@@ -100,6 +100,8 @@ async function run(act,arg,done){
   }catch(e){out=e.message||String(e);say(out)}
   busy=false;draw();return out;
 }
+// 고른 날을 '1월 가능 2일, 불가능 1일 / 2월 가능 3일'처럼 달마다 나눠 적는다.
+const byMonth=p=>Object.keys(p.months).sort().map(k=>{const[c,o]=p.months[k];return`${Number(k.slice(5))}월 ${[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')}`}).join(' / ')||'고른 날 없음';
 function draw(){
   const m=meet();
   $('go').disabled=busy;
@@ -115,7 +117,8 @@ function draw(){
     const li=el('li'),b=el('button','관리'),d=el('div'),n=el('strong',p.name);
     if(!p.code)n.append(' ',el('span','번호 없음','warn'));
     if(p.locked)n.append(' ',el('span','잠김','warn'));
-    d.append(n,el('small',p.time?`${p.time.slice(0,16)} 저장, 가능 ${p.can}일, 불가능 ${p.off}일`:'아직 답하지 않음'));
+    d.append(n,el('small',p.time?byMonth(p):'아직 답하지 않음'));
+    if(p.time)d.append(el('small',`${p.time.slice(0,16)} 저장`));
     b.setAttribute('aria-label',`${p.name} 관리`);b.disabled=busy;b.onclick=()=>open(p.name);
     li.append(d,b);return li;
   }));
@@ -160,7 +163,7 @@ $('add').onsubmit=async e=>{
 };
 function open(name){
   who=name;const p=meet().people.find(x=>x.name===name);
-  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n날짜: ${p.time?`가능 ${p.can}일, 불가능 ${p.off}일`:'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
+  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n날짜: ${p.time?byMonth(p):'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
   $('ounlock').hidden=!p.locked;$('onem').textContent='';$('one').showModal();
 }
 const act=(id,o,fn)=>{$(id).onclick=()=>{$('one').close();ask(o(),fn)}};
