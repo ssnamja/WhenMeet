@@ -51,11 +51,11 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .days .m-like{--mine:var(--like)}
 .days .mix{box-shadow:inset 0 0 0 3px var(--mine)}
 .days .want{outline:2px dashed var(--mine,var(--mute));outline-offset:-4px}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
-.bar h1{margin:0}
-.bar:has(#home:not([hidden])) h1{font-size:clamp(25px,8vw,48px)}
-#home{flex:none;background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
-#home:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.bar h1{font-size:clamp(25px,8vw,48px)}
+.nav{flex:none;display:grid;gap:8px}
+.nav button{background:transparent;border-color:#fff;color:#fff;padding:8px 12px;min-height:44px}
+.nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .modes button{padding:8px 4px}
 #hint{margin:8px 0 16px}
@@ -63,8 +63,6 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 #mklike[aria-pressed=true]{background:var(--like);border-color:var(--like);color:#fff}
 #done{flex:1}
 .days button:focus-visible{outline:3px solid var(--sat);outline-offset:-3px}
-.foot{margin:40px 0 0;border-top:1px solid var(--line)}
-.foot a{display:inline-block;padding:10px 0;color:var(--mute);font-size:15px}
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog h2{margin:0 0 12px}
@@ -75,13 +73,12 @@ dialog button{flex:1}
 </style>
 </head>
 <body>
-<header><div><div class="bar"><h1>우리 언제 만날까?</h1><button id="home" hidden>처음으로</button></div><p id="guide">모임을 고르고 이름과 휴대폰 뒷자리를 적으세요</p></div></header>
+<header><div class="bar"><div><h1>우리 언제 만날까?</h1><p id="guide">모임을 고르고 이름과 휴대폰 뒷자리를 적으세요</p></div><div class="nav"><button id="home" hidden>처음으로</button><button id="admin">관리자</button></div></div></header>
 <main>
 <form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
 <label for="name">이름</label><input id="name" maxlength="20" autocomplete="off" placeholder="모임 명단에 있는 이름">
 <label for="pw" style="margin-top:16px">비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="new-password" placeholder="본인 휴대폰 뒷자리 4자리">
-<div class="row"><button class="main" id="go">들어가기</button></div>
-<p class="foot"><a href="admin.html">관리자</a></p></form>
+<div class="row"><button class="main" id="go">들어가기</button></div></form>
 <div id="inside" hidden>
 <div class="tabs"><button id="tall">모임 현황</button><button id="tpick">내 날짜 고르기</button></div>
 <div id="modes"><div class="modes"><button id="mklike">가능</button><button id="mkoff">불가능</button></div><p id="hint"></p></div>
@@ -191,7 +188,7 @@ async function enter(){
 }
 function draw(){
   const all=view==='all',[y,m]=ym();
-  $('enter').hidden=view!=='enter';$('home').hidden=view==='enter';$('home').disabled=busy;$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
+  $('enter').hidden=view!=='enter';$('home').hidden=view==='enter';$('home').disabled=$('admin').disabled=busy;$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
   $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임을 고르고 이름과 휴대폰 뒷자리를 적으세요';
   if(view==='enter')return;
   $('modes').hidden=all;
@@ -276,8 +273,9 @@ async function erase(){
   busy=false;draw();
 }
 const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
-const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
-$('home').onclick=leave;
+const leave=go=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,go):go()};
+$('home').onclick=()=>leave(out);
+$('admin').onclick=()=>leave(()=>{want.clear();location.href='admin.html'});
 $('tpick').onclick=()=>{view='pick';sel='';mode='like';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
 $('reload').onclick=refresh;
