@@ -37,7 +37,7 @@ button:disabled{opacity:.35;cursor:default}
 .sun{color:var(--sun)}.sat{color:var(--sat)}
 .days .some{background:var(--soft)}
 .days .can{background:var(--sky)}
-.days .both{background:linear-gradient(var(--sky) calc(100% - 21px),var(--soft) calc(100% - 21px))}
+.days .both{background:linear-gradient(var(--sky) var(--can),var(--soft) var(--can))}
 .star{color:var(--star);font-size:14px;margin-left:1px}
 .days .off:not(.want) .star,.days .like:not(.want) .star{color:inherit}
 .days .num{white-space:nowrap}
@@ -216,6 +216,8 @@ function draw(){
     const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:who(k).length,l=k<today?0:fans(k).length,my=all?'':state(k),chg=!all&&want.has(k);
     b.type='button';b.dataset.k=k;b.disabled=k<today;{const e=document.createElement('span');e.className='num';e.append(d);if(T.includes(k)){const s=document.createElement('span');s.className='star';s.textContent='★';e.append(s)}b.append(e)}
     b.className=[w===0?'sun':w===6?'sat':'',my||(all&&c&&c===P.length?'off':c&&l?'both':l?'can':c?'some':''),chg?'want':'',sel===k?'sel':''].join(' ');
+    // 둘 다 있는 날은 가능과 불가능 인원 비율대로 칸을 나눈다.
+    if(c&&l)b.style.setProperty('--can',`${Math.round(l/(l+c)*100)}%`);
     b.setAttribute('aria-pressed',sel===k);
     b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${l?`, ${l}명 가능`:''}${c?`, ${c}명 불가능`:''}${T.includes(k)?', 유력한 날':''}`);
     // 하나면 가운데, 둘 다 있으면 가능을 위, 불가능을 아래에 둔다.
