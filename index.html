@@ -90,8 +90,7 @@ dialog button{flex:1}
 </section>
 <section id="all" hidden>
 <h2><span class="star" aria-hidden="true">★</span> 유력한 날</h2><p id="top"></p>
-<div class="row"><button class="main" id="share">정리 결과 복사</button><button id="reload">새로고침</button></div>
-<div id="manual" hidden><label for="out" style="margin-top:12px">아래 글을 길게 눌러 복사하세요</label><textarea id="out" readonly></textarea></div>
+<div class="row"><button id="reload">새로고침</button></div>
 <h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
 <h2>아직 답하지 않은 사람</h2><p id="wait"></p>
 <div class="row"><button id="rename2">다른 모임으로</button></div>
@@ -140,14 +139,6 @@ function top(){
   return{n,c,days:a.filter(x=>x[2]===c).map(x=>x[0])};
 }
 const topText=()=>{const p=top();return p.n?`${p.days.map(short).join(', ')} (${p.n}명 가능${p.c?`, ${p.c}명 불가능`:''})`:''};
-function summary(){
-  const[y,m]=ym(),bad=monthDays().filter(k=>who(k).length);
-  const w=waiting();
-  return[`[${meet}] ${y}년 ${m+1}월, ${members.length}명 중 ${everyone().length}명 답함`,
-    ...(topText()?[`★ 유력한 날: ${topText()}`]:[]),
-    ...(bad.length?['','불가능한 사람',...bad.map(k=>`${short(k)} ${who(k).join(', ')}`)]:[]),
-    ...(w.length?['',`아직 답하지 않은 사람: ${w.join(', ')}`]:[])].join('\n');
-}
 // 예, 아니오를 묻는다. 예를 누를 때만 fn을 부른다.
 function ask(title,text,fn){$('askt').textContent=title;$('askp').textContent=text;onYes=fn;$('ask').showModal()}
 // 고른 날을 저장한다. none이면 불가능한 날이 없다고 저장한다.
@@ -230,7 +221,7 @@ function draw(){
   $('done').disabled=$('reset').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
   if(!all)return;
   $('top').textContent=topText()||'이 달에는 두 명 이상 가능하다고 한 날이 아직 없습니다.';
-  $('share').disabled=!P.length;$('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
+  $('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
   $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length,h=e.filter(k=>k>=today).length;li.textContent=`${a}: ${h?`가능한 날 ${h}일, `:''}${c?`불가능한 날 ${c}일`:'불가능한 날 없음'}`;return li}));
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
 }
@@ -272,11 +263,6 @@ $('reload').onclick=refresh;
 $('retry').onclick=()=>again?.();
 $('prev').onclick=()=>{off--;sel='';draw()};
 $('next').onclick=()=>{off++;sel='';draw()};
-$('share').onclick=async()=>{
-  const t=summary();$('manual').hidden=true;
-  try{await navigator.clipboard.writeText(t);say('정리 결과를 복사했습니다. 톡방에 붙여 넣으세요.')}
-  catch{$('out').value=t;$('manual').hidden=false;$('out').focus();$('out').select()}
-};
 addEventListener('beforeunload',e=>{if(want.size)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='all')refresh()});
 // 이전 버전이 저장해 둔 모임과 이름을 지운다.
