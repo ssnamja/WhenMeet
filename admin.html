@@ -95,6 +95,8 @@ async function run(act,arg,done){
     if(r.error)throw Error(r.error);
     if(r.ok.stop)throw Error(STOP[r.ok.stop]);
     meetings=r.ok.meetings;
+    // 시트의 줄 순서와 상관없이 이름을 가나다순으로 보여 준다.
+    for(const m of meetings)m.people.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
     if(arg?.go)cur=arg.go;
     if(!meet())cur=meetings[0]?.name||'';
     say(done||'');

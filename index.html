@@ -122,9 +122,9 @@ const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEf
 const remote=async(fn,args)=>{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({fn,args})})).json();if(r.error)throw Error(r.error);return r.ok};
 const call=(fn,...a)=>typeof google==='undefined'||!google.script?remote(fn,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 const why=e=>`이유: ${e?.message||e}`;
-// 명단 확인을 통과한 응답만 받아들인다.
+// 명단 확인을 통과한 응답만 받아들인다. 이름은 시트의 줄 순서와 상관없이 가나다순으로 둔다.
 const STOP={denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다. 본인 휴대폰 뒷자리 4자리를 적으세요.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'아직 비밀번호가 등록되지 않은 이름입니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어진 모임입니다. 새로고침한 뒤 다시 고르세요.'};
-const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members;server=r.people.map(p=>[p[0],p[1],p[2]||[]]);for(const[k,v]of want)if(v===saved(k))want.delete(k)};
+const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members.sort((a,b)=>a.localeCompare(b,'ko'));server=r.people.map(p=>[p[0],p[1],p[2]||[]]).sort((a,b)=>a[0].localeCompare(b[0],'ko'));for(const[k,v]of want)if(v===saved(k))want.delete(k)};
 // 시트에 저장된 내 답 [이름, 불가능한 날, 가능한 날]. 아직 답하지 않았으면 undefined.
 const mine=()=>server.find(p=>p[0]===me);
 const saved=k=>{const p=mine();return!p?'':p[1].includes(k)?'off':p[2].includes(k)?'like':''};
