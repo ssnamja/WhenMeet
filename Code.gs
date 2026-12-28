@@ -62,6 +62,7 @@ function change_(meeting, pw, name, work) {
   try {
     const who = member_(meeting, pw, name);
     if (who.stop) return who;
+    if (fixed_(who.sh)) return { stop: 'fixed' };
     work(who);
     SpreadsheetApp.flush();
     return state_({ sh: who.sh, me: who.me, list: list_(who.sh) });
@@ -85,11 +86,17 @@ function range_(sh) {
   return v ? v.split('~') : null;
 }
 
-// 화면에 필요한 값: 내 이름, 후보 기간, 명단, 답한 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]. 비밀번호는 보내지 않는다.
+// 확정한 날짜 '2027-02-13'. 확정하지 않았으면 null.
+function fixed_(sh) {
+  return PropertiesService.getScriptProperties().getProperty('fixed:' + sh.getSheetId()) || null;
+}
+
+// 화면에 필요한 값: 내 이름, 후보 기간, 확정한 날짜, 명단, 답한 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]. 비밀번호는 보내지 않는다.
 function state_(who) {
   return {
     me: who.me.name,
     range: range_(who.sh),
+    fixed: fixed_(who.sh),
     members: who.list.map(p => p.name),
     people: who.list.filter(p => p.time).map(p => [p.name, p.off, p.can]),
   };
@@ -228,11 +235,13 @@ function adminActs_() {
     if (v[0] > v[1]) throw new Error('끝 달이 시작 달보다 빠릅니다.');
     return v;
   };
-  const setRange = (sh, v) => {
+  const put = (kind, sh, v) => {
     const props = PropertiesService.getScriptProperties();
-    const key = 'range:' + sh.getSheetId();
-    if (v) props.setProperty(key, v.join('~')); else props.deleteProperty(key);
+    const key = kind + ':' + sh.getSheetId();
+    if (v) props.setProperty(key, v); else props.deleteProperty(key);
   };
+  const setRange = (sh, v) => put('range', sh, v && v.join('~'));
+  const inRange = (d, r) => !r || (d.slice(0, 7) >= r[0] && d.slice(0, 7) <= r[1]);
   return {
     list: () => {},
     addMeeting: a => {
@@ -265,7 +274,23 @@ function adminActs_() {
       setRange(sh, range);
       old.hideSheet();
     },
-    setPeriod: a => setRange(roster(a), period(a.range)),
+    setPeriod: a => {
+      const sh = roster(a);
+      const range = period(a.range);
+      const day = fixed_(sh);
+      if (day && !inRange(day, range)) throw new Error('확정한 날짜가 이 기간 밖입니다. 먼저 확정을 취소하세요.');
+      setRange(sh, range);
+    },
+    // 날짜를 확정하면 참여자는 답을 바꿀 수 없다. date가 비어 있으면 확정을 취소한다.
+    fixDate: a => {
+      const sh = roster(a);
+      if (!a.date) return put('fixed', sh, null);
+      const day = String(a.date);
+      const t = new Date(day + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(t) || t.toISOString().slice(0, 10) !== day) throw new Error('날짜를 확인하세요.');
+      if (!inRange(day, range_(sh))) throw new Error('후보 기간 밖의 날짜입니다.');
+      put('fixed', sh, day);
+    },
     renameMeeting: a => {
       const sh = roster(a);
       sh.setName(title(a.newName, sh.getName()));
@@ -282,6 +307,7 @@ function adminActs_() {
       if (String(a.confirm || '').trim() !== sh.getName()) throw new Error('모임 이름이 다릅니다. 똑같이 적으세요.');
       if (!ss.getSheets().some(s => s.getName() !== sh.getName() && !s.isSheetHidden())) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 지울 수 없습니다.');
       setRange(sh, null);
+      put('fixed', sh, null);
       ss.deleteSheet(sh);
     },
     // people: [[이름, 번호], ...]. 하나라도 잘못되면 아무도 추가하지 않는다.
@@ -332,15 +358,26 @@ function months_(p) {
   return out;
 }
 
+// 날짜마다 가능한 사람과 불가능한 사람 수: { '2027-01-09': [가능, 불가능] }
+function days_(list) {
+  const out = {};
+  list.forEach(p => [p.can, p.off].forEach((days, i) => days.forEach(d => {
+    (out[d] = out[d] || [0, 0])[i]++;
+  })));
+  return out;
+}
+
 function overview_() {
   const all = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isRoster_)
-    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), range: range_(sh), list: list_(sh) }));
+    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), range: range_(sh), fixed: fixed_(sh), list: list_(sh) }));
   const slots = [].concat.apply([], all.map(m => m.list.map(p => slot_(m.name, p.name))));
   const fails = slots.length ? CacheService.getScriptCache().getAll(slots) : {};
   return all.map(m => ({
     name: m.name,
     hidden: m.hidden,
     range: m.range,
+    fixed: m.fixed,
+    days: days_(m.list),
     people: m.list.map(p => ({
       name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length, months: months_(p),
       locked: Number(fails[slot_(m.name, p.name)] || 0) >= MAX_FAIL,
