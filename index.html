@@ -44,14 +44,12 @@ button:disabled{opacity:.35;cursor:default}
 .t-like{color:var(--sat)}
 .t-off{color:var(--sun)}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
-#legend{font-size:14px;margin:8px 0 0}
 #detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
 select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
 .days .m-off{--mine:var(--red)}
 .days .m-like{--mine:var(--like)}
 .days .mix{box-shadow:inset 0 0 0 3px var(--mine)}
-.days .mix.sel{box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--mine)}
 .days .want{outline:2px dashed var(--mine,var(--mute));outline-offset:-4px}
 .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .modes button{padding:8px 4px}
@@ -82,14 +80,13 @@ dialog button{flex:1}
 <div class="month"><button id="prev" aria-label="이전 달">이전</button><strong id="mon" aria-live="polite"></strong><button id="next" aria-label="다음 달">다음</button></div>
 <div class="week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
 <div class="days" id="days"></div>
-<p id="legend"><span class="star" aria-hidden="true">★</span> 유력한 날(가능한 사람이 가장 많은 날): <b id="likely"></b></p>
 <p id="detail" aria-live="polite"></p>
 </div>
 <p id="status" role="status"></p>
 <button id="retry" hidden>다시 시도</button>
 <section id="pick" hidden>
 <div class="row"><button class="main" id="done">선택 완료</button><button id="reset">선택 초기화</button></div>
-<div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="del">내 일정 다시 정하기</button></div>
+<div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 일정 다시 정하기</button></div>
 </section>
 <section id="all" hidden>
 <h2><span class="star" aria-hidden="true">★</span> 유력한 날</h2><p id="top"></p>
@@ -97,8 +94,8 @@ dialog button{flex:1}
 <div id="manual" hidden><label for="out" style="margin-top:12px">아래 글을 길게 눌러 복사하세요</label><textarea id="out" readonly></textarea></div>
 <h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
 <h2>아직 답하지 않은 사람</h2><p id="wait"></p>
+<div class="row"><button id="rename2">다른 모임으로</button></div>
 </section>
-<div class="row" id="leave" hidden><button id="rename">다른 모임으로</button></div>
 <dialog id="ask" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button class="main" id="yes">예</button><button id="no">아니오</button></div></dialog>
 </main>
 <script>
@@ -196,28 +193,26 @@ async function enter(){
 }
 function draw(){
   const all=view==='all',[y,m]=ym();
-  $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;$('leave').hidden=view==='enter';
+  $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
   $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
   if(view==='enter')return;
-  $('modes').hidden=$('legend').hidden=all;
+  $('modes').hidden=all;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
-  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=top().days;
-  // 내 날짜 고르기에서는 아직 저장하지 않은 내 선택까지 넣어 인원을 센다.
-  const withMe=(names,k,v)=>all?names:[...names.filter(a=>a!==me),...(state(k)===v?[want.has(k)?`${me}(저장 전)`:me]:[])];
-  const cannot=k=>withMe(who(k),k,'off'),can=k=>withMe(fans(k),k,'like');
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all?top().days:[];
+  // 모임 현황은 모두의 답을, 내 날짜 고르기는 내가 고른 날만 보여 준다.
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
-    const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:cannot(k).length,l=k<today?0:can(k).length,my=all?'':state(k),chg=!all&&want.has(k);
-    const bg=c&&l?'both':l?'can':c?'some':'',look=!my?bg:`${bg} m-${my}${chg?'':' mix'}`;
+    const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=!all||k<today?0:who(k).length,l=!all||k<today?0:fans(k).length,my=all?'':state(k),chg=!all&&want.has(k);
+    const bg=c&&l?'both':l?'can':c?'some':'',look=!my?bg:`m-${my}${chg?'':' mix'}`;
     b.type='button';b.dataset.k=k;b.disabled=k<today;{const e=document.createElement('span');e.className='num';e.append(d);if(T.includes(k)){const s=document.createElement('span');s.className='star';s.textContent='★';e.append(s)}b.append(e)}
-    b.className=[w===0?'sun':w===6?'sat':'',look,chg?'want':'',sel===k?'sel':''].join(' ');
+    b.className=[w===0?'sun':w===6?'sat':'',look,chg?'want':'',all&&sel===k?'sel':''].join(' ');
     // 둘 다 있는 날은 가능과 불가능 인원 비율대로 칸을 나눈다.
     if(c&&l)b.style.setProperty('--can',`${Math.round(l/(l+c)*100)}%`);
-    b.setAttribute('aria-pressed',sel===k);
+    b.setAttribute('aria-pressed',all?sel===k:!!my);
     b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${l?`, ${l}명 가능`:''}${c?`, ${c}명 불가능`:''}${T.includes(k)?', 유력한 날':''}`);
     // 하나면 가운데, 둘 다 있으면 가능을 위, 불가능을 아래에 둔다.
-    const tags=[[l&&`가능 ${l}`,'like'],[c&&`불가능 ${c}`,'off'],[chg&&!l&&!c&&'해제','']];
+    const tags=all?[[l&&`가능 ${l}`,'like'],[c&&`불가능 ${c}`,'off']]:[[my==='like'?'가능':my?'불가능':chg&&'해제',my]];
     const box=document.createElement('span');box.className='tags';
     for(const[s,v]of tags)if(s){const e=document.createElement('small');e.textContent=s;e.className=v&&'t-'+v;box.append(e)}
     if(box.childElementCount)b.append(box);
@@ -225,11 +220,10 @@ function draw(){
   }
   $('days').replaceChildren(...cells);
   if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
-  const s=sel?cannot(sel):[],g=sel?can(sel):[],[mo,ml]=[1,2].map(i=>mine()?.[i].filter(k=>k>=today).length);
-  $('likely').textContent=T.length?`${T.map(short).join(', ')}, ${top().n}명`:'아직 없음';
-  $('detail').textContent=sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${g.join(', ')||'없음'}\n불가능: ${s.join(', ')||'없음'}`
-    :all?(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')+(mine()?'':'\n내 답이 아직 없습니다. 내 날짜 고르기에서 골라 주세요.')
-    :!mine()?'아직 답하지 않았습니다. 위에서 가능이나 불가능을 누르고 날짜를 고르세요.':`내가 가능한 날 ${ml}일, 불가능한 날 ${mo}일`;
+  const mineOn=v=>next(v).filter(k=>k>=today).length;
+  $('detail').textContent=!all?(mine()||want.size?`내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
+    :sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${fans(sel).join(', ')||'없음'}\n불가능: ${who(sel).join(', ')||'없음'}`
+    :(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')+(mine()?'':'\n내 답이 아직 없습니다. 내 날짜 고르기에서 골라 주세요.');
   $('del').disabled=busy||!mine();$('none').disabled=$('rename').disabled=busy;
   for(const[id,v]of[['mklike','like'],['mkoff','off']]){$(id).disabled=busy;$(id).setAttribute('aria-pressed',mode===v)}
   $('hint').textContent=`${mode==='like'?'가능한':'불가능한'} 날을 누르세요. 다시 누르면 해제됩니다.`;
@@ -271,7 +265,7 @@ async function erase(){
 }
 const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
 const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
-$('rename').onclick=leave;
+$('rename').onclick=$('rename2').onclick=leave;
 $('tpick').onclick=()=>{view='pick';sel='';mode='like';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
 $('reload').onclick=refresh;
