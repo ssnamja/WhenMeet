@@ -241,6 +241,13 @@ function adminActs_() {
       if (ss.getSheets().filter(s => !s.isSheetHidden()).length < 2) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 숨길 수 없습니다.');
       sh.hideSheet();
     },
+    // 탭을 통째로 지운다. 모임 이름을 똑같이 적어 보내야 한다.
+    deleteMeeting: a => {
+      const sh = roster(a);
+      if (String(a.confirm || '').trim() !== sh.getName()) throw new Error('모임 이름이 다릅니다. 똑같이 적으세요.');
+      if (!ss.getSheets().some(s => s.getName() !== sh.getName() && !s.isSheetHidden())) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 지울 수 없습니다.');
+      ss.deleteSheet(sh);
+    },
     // people: [[이름, 번호], ...]. 하나라도 잘못되면 아무도 추가하지 않는다.
     addPeople: a => {
       const sh = roster(a);

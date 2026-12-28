@@ -62,7 +62,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <p id="status" role="status"></p>
 <div id="inside" hidden>
 <label for="meets">모임</label><select id="meets"></select>
-<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mname">이름 바꾸기</button><button id="mhide"></button><button id="reload">새로고침</button></div>
+<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mname">이름 바꾸기</button><button id="mhide"></button><button id="mdel">모임 지우기</button><button id="reload">새로고침</button></div>
 <section id="roster">
 <h2 id="ptitle"></h2><ul id="people"></ul>
 <form id="add"><h2>명단 추가</h2><label for="lines">한 줄에 한 명씩, 이름과 번호 4자리를 띄어 적으세요</label><textarea id="lines" placeholder="홍길동 1234&#10;김철수 5678" autocomplete="off" spellcheck="false"></textarea>
@@ -107,7 +107,7 @@ function draw(){
   if($('inside').hidden)return;
   $('meets').replaceChildren(...(meetings.length?meetings.map(x=>new Option(x.name+(x.hidden?' (숨김)':''),x.name)):[new Option('아직 모임이 없습니다','')]));
   $('meets').value=cur;
-  $('mname').hidden=$('mhide').hidden=$('roster').hidden=!m;
+  $('mname').hidden=$('mhide').hidden=$('mdel').hidden=$('roster').hidden=!m;
   if(!m)return;
   $('mhide').textContent=m.hidden?'목록에 다시 보이기':'목록에서 숨기기';
   $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>p.time).length}명`;
@@ -145,6 +145,10 @@ $('mname').onclick=()=>ask({title:'모임 이름 바꾸기',label:'새 이름',v
 $('mhide').onclick=()=>{
   const m=meet(),h=!m.hidden;
   ask({title:h?'목록에서 숨기시겠습니까?':'목록에 다시 보이시겠습니까?',text:h?`${m.name}이(가) 참여자 화면에서 사라지고 들어갈 수 없게 됩니다. 명단과 답은 그대로 남습니다.`:`참여자가 ${m.name}에 다시 들어갈 수 있습니다.`},()=>run('hideMeeting',{meeting:m.name,hidden:h},h?'모임을 숨겼습니다.':'모임을 다시 보이게 했습니다.'));
+};
+$('mdel').onclick=()=>{
+  const m=meet(),n=m.people.filter(p=>p.time).length;
+  ask({title:'모임을 지우시겠습니까?',text:`${m.name}의 명단 ${m.people.length}명과 답 ${n}건이 모두 지워집니다. 잠시 안 보이게만 하려면 목록에서 숨기기를 쓰세요.\n\n지우려면 모임 이름을 똑같이 적으세요.`,label:'모임 이름',yes:'지우기',no:'취소'},v=>v===m.name?run('deleteMeeting',{meeting:m.name,confirm:v},'모임을 지웠습니다.'):`모임 이름이 다릅니다. ${m.name}을(를) 똑같이 적으세요.`);
 };
 $('add').onsubmit=async e=>{
   e.preventDefault();if(busy)return;
