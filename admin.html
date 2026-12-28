@@ -46,6 +46,11 @@ dialog button{flex:1}
 .warn{color:var(--sun);font-size:14px}
 #aske{color:var(--sun);font-weight:600;margin:8px 0 0}
 #enter~#status{margin-bottom:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.top h2{margin:0}
+dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-size:20px;margin:-8px -8px -8px 0}
+#onem{font-weight:600;margin:12px 0 0}
+#onem:empty{display:none}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
@@ -65,7 +70,7 @@ dialog button{flex:1}
 </section>
 </div>
 <dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
-<dialog id="one" aria-labelledby="onet"><h2 id="onet"></h2><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">답 비우기</button><button id="oremove">명단에서 빼기</button><button id="oclose">닫기</button></div></dialog>
+<dialog id="one" aria-labelledby="onet"><div class="top"><h2 id="onet"></h2><button id="oclose" aria-label="닫기">✕</button></div><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">날짜 비우기</button><button id="oremove">명단에서 빼기</button></div><p id="onem" role="status"></p></dialog>
 </main>
 <script>
 {
@@ -148,15 +153,18 @@ $('add').onsubmit=async e=>{
 };
 function open(name){
   who=name;const p=meet().people.find(x=>x.name===name);
-  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n답: ${p.time?`가능 ${p.can}일, 불가능 ${p.off}일`:'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
-  $('ounlock').hidden=!p.locked;$('oclear').hidden=!p.time;$('one').showModal();
+  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n날짜: ${p.time?`가능 ${p.can}일, 불가능 ${p.off}일`:'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
+  $('ounlock').hidden=!p.locked;$('onem').textContent='';$('one').showModal();
 }
 const act=(id,o,fn)=>{$(id).onclick=()=>{$('one').close();ask(o(),fn)}};
 const arg=x=>({meeting:cur,name:who,...x});
-act('oname',()=>({title:'이름 고치기',text:'답과 번호는 그대로 남습니다.',label:'새 이름',value:who,yes:'고치기',no:'취소'}),v=>run('renamePerson',arg({newName:v}),'이름을 고쳤습니다.'));
+act('oname',()=>({title:'이름 고치기',text:'선택한 날짜와 번호는 그대로 남습니다.',label:'새 이름',value:who,yes:'고치기',no:'취소'}),v=>run('renamePerson',arg({newName:v}),'이름을 고쳤습니다.'));
 act('ocode',()=>({title:`${who} 번호 바꾸기`,label:'새 번호 4자리',code:true,yes:'바꾸기',no:'취소'}),v=>/^\d{4}$/.test(v)?run('setCode',arg({code:v}),'번호를 바꿨습니다.'):'숫자 4자리로 적으세요.');
-act('oclear',()=>({title:'답을 비우시겠습니까?',text:`${who}의 가능한 날과 불가능한 날을 모두 지웁니다. 이름과 번호는 남습니다.`}),()=>run('clearPerson',arg(),'답을 비웠습니다.'));
-act('oremove',()=>({title:'명단에서 빼시겠습니까?',text:`${who}의 이름, 번호, 답을 모두 지웁니다.`}),()=>run('removePerson',arg(),'명단에서 뺐습니다.'));
+$('oclear').onclick=()=>{
+  if(!meet().people.find(p=>p.name===who)?.time){$('onem').textContent='아직 선택한 날짜가 없습니다.';return}
+  $('one').close();ask({title:'날짜를 비우시겠습니까?',text:`${who}의 가능한 날과 불가능한 날을 모두 지웁니다. 이름과 번호는 남습니다.`},()=>run('clearPerson',arg(),'날짜를 비웠습니다.'));
+};
+act('oremove',()=>({title:'명단에서 빼시겠습니까?',text:`${who}의 이름, 번호, 선택한 날짜를 모두 지웁니다.`}),()=>run('removePerson',arg(),'명단에서 뺐습니다.'));
 $('ounlock').onclick=()=>{$('one').close();run('unlock',arg(),'잠금을 풀었습니다.')};
 $('oclose').onclick=()=>$('one').close();
 }
