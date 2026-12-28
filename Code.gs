@@ -3,6 +3,7 @@
 // 이름과 비밀번호(본인 휴대폰 뒷자리 4자리)는 사람이 직접 적고, 나머지 세 열은 웹페이지가 자동으로 적는다.
 // 열은 제목으로 찾으므로 순서를 바꿔도 되지만 제목 글자는 그대로 둔다.
 const HEAD = ['이름', '비밀번호', '가능한 날', '불가능한 날', '저장 시각'];
+const TEMPLATE = '양식'; // 새 모임을 만들 때 복사하는 탭. 이 말로 시작하는 탭(양식의 사본 등)은 모임으로 보지 않는다.
 const MAX_FAIL = 5; // 한 사람의 비밀번호를 10분 안에 이만큼 틀리면 그 이름만 10분 동안 막는다.
 
 function doGet() {
@@ -27,7 +28,7 @@ function doPost(e) {
 
 // 첫 화면에 보여 줄 모임 이름. 참여자 명단은 보내지 않는다.
 function meetings() {
-  return SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(sh => cols_(sh)).map(sh => sh.getName());
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isMeet_).map(sh => sh.getName());
 }
 
 // 아래 세 함수는 부를 때마다 비밀번호와 명단을 모두 확인한다. 들어올 수 없으면 {stop: 이유}만 돌려준다.
@@ -89,7 +90,7 @@ function state_(who) {
 
 function member_(meeting, pw, name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(String(meeting || ''));
-  if (!sh || !cols_(sh)) return { stop: 'noMeet' };
+  if (!sh || !isMeet_(sh)) return { stop: 'noMeet' };
   const list = list_(sh);
   const key = key_(name);
   const me = key && list.find(p => key_(p.name) === key);
@@ -110,6 +111,10 @@ function member_(meeting, pw, name) {
 // 띄어쓰기와 대소문자 차이는 무시하고 비교한다.
 function key_(v) {
   return String(v || '').normalize('NFC').replace(/\s+/g, '').toLowerCase();
+}
+
+function isMeet_(sh) {
+  return !key_(sh.getName()).startsWith(TEMPLATE) && !!cols_(sh);
 }
 
 // 제목 줄에서 각 열의 위치를 찾는다. 제목이 하나라도 없으면 모임 탭이 아니므로 null.
