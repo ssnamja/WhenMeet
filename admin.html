@@ -159,7 +159,7 @@ function ask({title,text='',label='',value='',code=false,range,date,yes='예',no
 function fill(r){
   const a=Math.min(M0,r?num(r[0]):M0),b=Math.max((Math.floor(M0/12)+2)*12-1,r?num(r[1]):0);
   for(const[id,first]of[['rf','정하지 않음'],['rt','-']]){
-    const g={};for(let n=a;n<=b;n++)(g[Math.floor(n/12)]??=[]).push(new Option(`${yr(key(n)).slice(2)}${n%12+1}월`,key(n)));
+    const g={};for(let n=a;n<=b;n++)(g[Math.floor(n/12)]??=[]).push(new Option(`${n%12+1}월`,key(n)));
     $(id).replaceChildren(new Option(first,''),...Object.keys(g).map(y=>{const o=document.createElement('optgroup');o.label=`${y}년`;o.append(...g[y]);return o}));
   }
 }
