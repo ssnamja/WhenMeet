@@ -79,10 +79,17 @@ function write_(who, row) {
   });
 }
 
-// 화면에 필요한 값: 내 이름, 명단, 답한 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]. 비밀번호는 보내지 않는다.
+// 모임의 후보 기간 ['2027-01', '2027-02']. 정하지 않았으면 null. 탭 번호로 적어 두므로 모임 이름을 바꿔도 남는다.
+function range_(sh) {
+  const v = PropertiesService.getScriptProperties().getProperty('range:' + sh.getSheetId());
+  return v ? v.split('~') : null;
+}
+
+// 화면에 필요한 값: 내 이름, 후보 기간, 명단, 답한 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]. 비밀번호는 보내지 않는다.
 function state_(who) {
   return {
     me: who.me.name,
+    range: range_(who.sh),
     members: who.list.map(p => p.name),
     people: who.list.filter(p => p.time).map(p => [p.name, p.off, p.can]),
   };
@@ -215,10 +222,22 @@ function adminActs_() {
     if (!/^\d{4}$/.test(String(v))) throw new Error(name + '의 번호는 숫자 4자리로 적으세요.');
     return String(v);
   };
+  const period = v => {
+    if (v == null) return null;
+    if (!Array.isArray(v) || v.length !== 2 || v.some(m => !/^\d{4}-(0[1-9]|1[0-2])$/.test(m))) throw new Error('기간을 확인하세요.');
+    if (v[0] > v[1]) throw new Error('끝 달이 시작 달보다 빠릅니다.');
+    return v;
+  };
+  const setRange = (sh, v) => {
+    const props = PropertiesService.getScriptProperties();
+    const key = 'range:' + sh.getSheetId();
+    if (v) props.setProperty(key, v.join('~')); else props.deleteProperty(key);
+  };
   return {
     list: () => {},
     addMeeting: a => {
       const name = title(a.name);
+      const range = period(a.range);
       const base = ss.getSheetByName(TEMPLATE);
       const copy = base && cols_(base);
       const sh = copy ? base.copyTo(ss) : ss.insertSheet();
@@ -230,7 +249,23 @@ function adminActs_() {
         sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]);
         sh.setFrozenRows(1);
       }
+      setRange(sh, range);
     },
+    // 명단과 번호만 복사해 새 모임을 열고, 이전 모임은 답을 남긴 채 숨긴다.
+    nextMeeting: a => {
+      const old = roster(a);
+      const name = title(a.name);
+      const range = period(a.range);
+      const sh = old.copyTo(ss);
+      sh.setName(name);
+      sh.showSheet();
+      const at = cols_(sh);
+      const rows = sh.getLastRow() - 1;
+      if (rows > 0) ['가능한 날', '불가능한 날', '저장 시각'].forEach(h => sh.getRange(2, at[h], rows, 1).clearContent());
+      setRange(sh, range);
+      old.hideSheet();
+    },
+    setPeriod: a => setRange(roster(a), period(a.range)),
     renameMeeting: a => {
       const sh = roster(a);
       sh.setName(title(a.newName, sh.getName()));
@@ -246,6 +281,7 @@ function adminActs_() {
       const sh = roster(a);
       if (String(a.confirm || '').trim() !== sh.getName()) throw new Error('모임 이름이 다릅니다. 똑같이 적으세요.');
       if (!ss.getSheets().some(s => s.getName() !== sh.getName() && !s.isSheetHidden())) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 지울 수 없습니다.');
+      setRange(sh, null);
       ss.deleteSheet(sh);
     },
     // people: [[이름, 번호], ...]. 하나라도 잘못되면 아무도 추가하지 않는다.
@@ -298,12 +334,13 @@ function months_(p) {
 
 function overview_() {
   const all = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isRoster_)
-    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), list: list_(sh) }));
+    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), range: range_(sh), list: list_(sh) }));
   const slots = [].concat.apply([], all.map(m => m.list.map(p => slot_(m.name, p.name))));
   const fails = slots.length ? CacheService.getScriptCache().getAll(slots) : {};
   return all.map(m => ({
     name: m.name,
     hidden: m.hidden,
+    range: m.range,
     people: m.list.map(p => ({
       name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length, months: months_(p),
       locked: Number(fails[slot_(m.name, p.name)] || 0) >= MAX_FAIL,

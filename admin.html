@@ -37,6 +37,9 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog h2{margin:0 0 12px}
+#askr{margin-top:16px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+#period{margin:12px 0 0;font-weight:600}
 dialog p{white-space:pre-line}
 dialog button{flex:1}
 #people{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
@@ -62,14 +65,15 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <p id="status" role="status"></p>
 <div id="inside" hidden>
 <label for="meets">모임</label><select id="meets"></select>
-<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mname">이름 바꾸기</button><button id="mhide"></button><button id="mdel">모임 지우기</button><button id="reload">새로고침</button></div>
+<p id="period"></p>
+<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mnext">다음 모임 만들기</button><button id="mper">기간 정하기</button><button id="mname">이름 바꾸기</button><button id="mhide"></button><button id="mdel">모임 지우기</button><button id="reload">새로고침</button></div>
 <section id="roster">
 <h2 id="ptitle"></h2><ul id="people"></ul>
 <form id="add"><h2>명단 추가</h2><label for="lines">한 줄에 한 명씩, 이름과 번호 4자리를 띄어 적으세요</label><textarea id="lines" placeholder="홍길동 1234&#10;김철수 5678" autocomplete="off" spellcheck="false"></textarea>
 <div class="row"><button class="main" id="addgo">추가</button></div></form>
 </section>
 </div>
-<dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
+<dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><div id="askr"><label for="rf">후보 기간</label><div class="pair"><select id="rf"></select><span>~</span><select id="rt" aria-label="후보 기간 끝 달"></select></div></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
 <dialog id="one" aria-labelledby="onet"><div class="top"><h2 id="onet"></h2><button id="oclose" aria-label="닫기">✕</button></div><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">날짜 비우기</button><button id="oremove">명단에서 빼기</button></div><p id="onem" role="status"></p></dialog>
 </main>
 <script>
@@ -77,6 +81,8 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 const $=i=>document.getElementById(i);
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
 // 비밀번호는 이 화면이 열려 있는 동안만 기억하고 브라우저에 저장하지 않는다.
+// 고를 수 있는 연도. index.html의 YEAR와 같게 둔다.
+const YEAR=2027;
 let pass='',meetings=[],cur='',who='',busy=false,onYes=null;
 const STOP={wrongPw:'비밀번호가 맞지 않습니다.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noSetup:'관리자 비밀번호가 아직 설정되지 않았습니다. Apps Script의 스크립트 속성에 ADMIN_PW를 넣으세요.'};
 const say=t=>{$('status').textContent=t};
@@ -101,6 +107,13 @@ async function run(act,arg,done){
   busy=false;draw();return out;
 }
 // 고른 날을 '1월 가능 2일, 불가능 1일 / 2월 가능 3일'처럼 달마다 나눠 적는다.
+const months=r=>{const[a,b]=r.map(x=>Number(x.slice(5)));return a===b?`${a}월`:`${a}월 ~ ${b}월`};
+const inside=(m,p)=>Object.keys(p.months).filter(k=>!m.range||(k>=m.range[0]&&k<=m.range[1]));
+// 후보 기간이 있으면 그 기간에 고른 날이 있어야 답한 것으로 본다.
+const answered=(m,p)=>m.range?inside(m,p).length>0:!!p.time;
+// 후보 기간이 있으면 기간 전체를 합쳐 적는다.
+const total=(m,p)=>{const[c,o]=inside(m,p).reduce((s,k)=>[s[0]+p.months[k][0],s[1]+p.months[k][1]],[0,0]);return[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')};
+const picked=(m,p)=>m.range?total(m,p):byMonth(p);
 const byMonth=p=>Object.keys(p.months).sort().map(k=>{const[c,o]=p.months[k];return`${Number(k.slice(5))}월 ${[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')}`}).join(' / ')||'고른 날 없음';
 function draw(){
   const m=meet();
@@ -109,27 +122,33 @@ function draw(){
   if($('inside').hidden)return;
   $('meets').replaceChildren(new Option(meetings.length?'관리할 모임을 선택하세요':'아직 모임이 없습니다',''),...meetings.map(x=>new Option(x.name+(x.hidden?' (숨김)':''),x.name)));
   $('meets').value=cur;
-  $('mname').hidden=$('mhide').hidden=$('mdel').hidden=$('roster').hidden=!m;
+  $('mnext').hidden=$('mper').hidden=$('period').hidden=$('mname').hidden=$('mhide').hidden=$('mdel').hidden=$('roster').hidden=!m;
   if(!m)return;
   $('mhide').textContent=m.hidden?'목록에 다시 보이기':'목록에서 숨기기';
-  $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>p.time).length}명`;
+  $('period').textContent=`후보 기간: ${m.range?months(m.range):'정하지 않음 (1년 전체)'}`;
+  $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>answered(m,p)).length}명`;
   $('people').replaceChildren(...m.people.map(p=>{
     const li=el('li'),b=el('button','관리'),d=el('div'),n=el('strong',p.name);
     if(!p.code)n.append(' ',el('span','번호 없음','warn'));
     if(p.locked)n.append(' ',el('span','잠김','warn'));
-    d.append(n,el('small',p.time?byMonth(p):'아직 답하지 않음'));
-    if(p.time)d.append(el('small',`${p.time.slice(0,16)} 저장`));
+    d.append(n,el('small',answered(m,p)?picked(m,p):'아직 답하지 않음'));
+    if(answered(m,p))d.append(el('small',`${p.time.slice(0,16)} 저장`));
     b.setAttribute('aria-label',`${p.name} 관리`);b.disabled=busy;b.onclick=()=>open(p.name);
     li.append(d,b);return li;
   }));
 }
 // 확인하거나 한 줄을 입력받는다. fn이 글자를 돌려주면 창을 닫지 않고 그 이유를 보여 준다.
-function ask({title,text='',label='',value='',code=false,yes='예',no='아니오'},fn){
+function ask({title,text='',label='',value='',code=false,range,yes='예',no='아니오'},fn){
   $('askt').textContent=title;$('askp').textContent=text;$('askp').hidden=!text;$('askb').hidden=!label;$('askl').textContent=label;$('aske').textContent='';
+  $('askr').hidden=range===undefined;$('rf').value=range?.[0]||'';$('rt').value=range?.[1]||'';$('rt').disabled=!range;
   $('aski').value=value;$('aski').inputMode=code?'numeric':'text';$('aski').maxLength=code?4:50;
   $('yes').textContent=yes;$('no').textContent=no;onYes=fn;$('ask').showModal();if(label)$('aski').focus();else $('no').focus();
 }
-$('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const r=await onYes($('aski').value.trim());if(r===true)$('ask').close();else $('aske').textContent=r};
+// 후보 기간 고르기. 시작 달을 비우면 기간 없이 한 해 전체가 된다.
+{const L=Array.from({length:12},(_,i)=>[`${i+1}월`,`${YEAR}-${String(i+1).padStart(2,'0')}`]),fill=(id,first)=>$(id).replaceChildren(new Option(first,''),...L.map(x=>new Option(...x)));fill('rf','정하지 않음');fill('rt','-')}
+$('rf').onchange=()=>{const a=$('rf').value;$('rt').disabled=!a;if(!a||$('rt').value<a)$('rt').value=a};
+const chosen=()=>$('rf').value?[$('rf').value,$('rt').value||$('rf').value]:null;
+$('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const r=await onYes($('aski').value.trim(),chosen());if(r===true)$('ask').close();else $('aske').textContent=r};
 $('no').onclick=()=>$('ask').close();
 $('ask').oncancel=$('one').oncancel=e=>{if(busy)e.preventDefault()};
 $('enter').onsubmit=async e=>{
@@ -143,7 +162,14 @@ $('enter').onsubmit=async e=>{
 $('home').onclick=()=>{if(busy)return;pass=cur='';meetings=[];$('lines').value='';$('people').replaceChildren();$('enter').hidden=false;$('inside').hidden=true;$('guide').textContent='관리자 비밀번호를 적으세요';say('');location.href='./'};
 $('meets').onchange=e=>{cur=e.target.value;$('lines').value='';say('');draw()};
 $('reload').onclick=()=>run('list');
-$('madd').onclick=()=>ask({title:'새 모임',label:'모임 이름',yes:'만들기',no:'취소'},v=>run('addMeeting',{name:v,go:v.replace(/\s+/g,' ')},'모임을 만들었습니다. 아래에서 명단을 추가하세요.'));
+$('madd').onclick=()=>ask({title:'새 모임',label:'모임 이름',range:null,yes:'만들기',no:'취소'},(v,r)=>run('addMeeting',{name:v,range:r,go:v.replace(/\s+/g,' ')},'모임을 만들었습니다. 아래에서 명단을 추가하세요.'));
+// 지금 기간 바로 뒤의 같은 길이를 먼저 골라 둔다. 해를 넘기면 비워 둔다.
+const after=r=>{if(!r)return null;const[a,b]=r.map(x=>Number(x.slice(5))),e=b+b-a+1;return e>12?null:[b+1,e].map(n=>`${YEAR}-${String(n).padStart(2,'0')}`)};
+$('mnext').onclick=()=>{
+  const m=meet();
+  ask({title:'다음 모임 만들기',text:`${m.name}의 이름과 번호만 복사해 새 모임을 엽니다. 날짜는 빈 상태로 시작합니다.\n${m.name}은(는) 답을 남긴 채 참여자 목록에서 숨깁니다.`,label:'새 모임 이름',range:after(m.range),yes:'만들기',no:'취소'},(v,r)=>run('nextMeeting',{meeting:m.name,name:v,range:r,go:v.replace(/\s+/g,' ')},'다음 모임을 만들었습니다.'));
+};
+$('mper').onclick=()=>{const m=meet();ask({title:'후보 기간 정하기',text:'참여자는 이 기간의 날짜만 고릅니다. 기간 밖에 이미 고른 답은 지우지 않고 화면에서만 뺍니다.',range:m.range,yes:'정하기',no:'취소'},(_,r)=>run('setPeriod',{meeting:m.name,range:r},r?`후보 기간을 ${months(r)}로 정했습니다.`:'후보 기간을 없앴습니다.'))};
 $('mname').onclick=()=>ask({title:'모임 이름 바꾸기',label:'새 이름',value:cur,yes:'바꾸기',no:'취소'},v=>run('renameMeeting',{meeting:cur,newName:v,go:v.replace(/\s+/g,' ')},'모임 이름을 바꿨습니다.'));
 $('mhide').onclick=()=>{
   const m=meet(),h=!m.hidden;
@@ -162,8 +188,8 @@ $('add').onsubmit=async e=>{
   if(await run('addPeople',{meeting:cur,people},`${people.length}명을 추가했습니다.`)===true)$('lines').value='';
 };
 function open(name){
-  who=name;const p=meet().people.find(x=>x.name===name);
-  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n날짜: ${p.time?byMonth(p):'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
+  who=name;const m=meet(),p=m.people.find(x=>x.name===name);
+  $('onet').textContent=name;$('onep').textContent=`번호: ${p.code?'등록됨':'없음'}\n날짜: ${answered(m,p)?picked(m,p):'없음'}${p.locked?'\n번호를 여러 번 틀려 잠겨 있습니다.':''}`;
   $('ounlock').hidden=!p.locked;$('onem').textContent='';$('one').showModal();
 }
 const act=(id,o,fn)=>{$(id).onclick=()=>{$('one').close();ask(o(),fn)}};

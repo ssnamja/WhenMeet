@@ -112,7 +112,8 @@ const M0=now.getFullYear()===YEAR?now.getMonth():0;
 // view: 'enter' 입장, 'all' 모임 현황(첫 화면), 'pick' 내 날짜 고르기.
 // mode: 내 날짜 고르기에서 날짜를 누를 때 하는 일('like' 가능으로 선택, 'off' 불가능으로 선택).
 // server: 시트에 저장된 모두의 답. want: 골랐지만 아직 저장하지 않은 날('off' 불가능한 날, 'like' 가능한 날, '' 해제).
-let meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',mode='like',busy=false,again=null,onYes=null;
+// range: 모임의 후보 기간 ['2027-01','2027-02']. 없으면 null이고 한 해를 모두 고를 수 있다.
+let range=null,meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',mode='like',busy=false,again=null,onYes=null;
 const want=new Map();
 // Apps Script 안에서는 바로 부르고, 다른 곳에 올린 화면에서는 인터넷으로 부른다.
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
@@ -121,23 +122,31 @@ const call=(fn,...a)=>typeof google==='undefined'||!google.script?remote(fn,a):n
 const why=e=>`이유: ${e?.message||e}`;
 // 명단 확인을 통과한 응답만 받아들인다. 이름은 시트의 줄 순서와 상관없이 가나다순으로 둔다.
 const STOP={denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다. 본인 휴대폰 뒷자리 4자리를 적으세요.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'아직 비밀번호가 등록되지 않은 이름입니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어진 모임입니다. 새로고침한 뒤 다시 고르세요.'};
-const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members.sort((a,b)=>a.localeCompare(b,'ko'));server=r.people.map(p=>[p[0],p[1],p[2]||[]]).sort((a,b)=>a[0].localeCompare(b[0],'ko'));for(const[k,v]of want)if(v===saved(k))want.delete(k)};
+const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;range=r.range||null;members=r.members.sort((a,b)=>a.localeCompare(b,'ko'));server=r.people.map(p=>[p[0],p[1],p[2]||[]]).sort((a,b)=>a[0].localeCompare(b[0],'ko'));for(const[k,v]of want)if(v===saved(k)||!within(k))want.delete(k)};
 // 시트에 저장된 내 답 [이름, 불가능한 날, 가능한 날]. 아직 답하지 않았으면 undefined.
 const mine=()=>server.find(p=>p[0]===me);
 const saved=k=>{const p=mine();return!p?'':p[1].includes(k)?'off':p[2].includes(k)?'like':''};
 const state=k=>want.has(k)?want.get(k):saved(k);
 const next=v=>[...new Set([...(mine()?.[v==='off'?1:2]||[]),...want.keys()])].filter(k=>state(k)===v);
 const waiting=()=>{const a=everyone().map(p=>p[0]);return members.filter(n=>!a.includes(n))};
-const everyone=()=>server;
+const within=k=>!range||(k.slice(0,7)>=range[0]&&k.slice(0,7)<=range[1]);
+// 답한 사람. 기간이 있으면 그 기간에 고른 날이 있어야 답한 것으로 본다.
+const everyone=()=>range?server.filter(p=>[...p[1],...p[2]].some(within)):server;
 const who=k=>everyone().filter(p=>p[1].includes(k)).map(p=>p[0]);
 const fans=k=>everyone().filter(p=>p[2].includes(k)).map(p=>p[0]);
-const ym=()=>{return[YEAR,M0+off]};
+// 넘겨 볼 수 있는 첫 달과 마지막 달(0이 1월). 지난 달은 빼되, 기간이 다 지났으면 마지막 달을 보여 준다.
+const span=()=>{const[a,b]=range?range.map(x=>Number(x.slice(5))-1):[0,11];return[Math.min(Math.max(M0,a),b),b]};
+const ym=()=>[YEAR,span()[0]+off];
+const period=()=>{if(!range)return'';const[a,b]=range.map(x=>Number(x.slice(5)));return a===b?`${a}월`:`${a}~${b}월`};
 const short=k=>{const[y,m,d]=k.split('-').map(Number);return`${m}/${d}(${W[new Date(y,m-1,d).getDay()]})`};
-const monthDays=()=>{const[y,m]=ym(),n=new Date(y,m+1,0).getDate();return Array.from({length:n},(_,i)=>iso(y,m,i+1)).filter(k=>k>=today)};
+const daysOf=(y,m)=>{const n=new Date(y,m+1,0).getDate();return Array.from({length:n},(_,i)=>iso(y,m,i+1)).filter(k=>k>=today)};
+const monthDays=()=>daysOf(...ym());
+// 일수와 유력한 날을 세는 범위. 기간이 있으면 기간 전체, 없으면 보고 있는 달.
+const scope=()=>{if(!range)return monthDays();const[a,b]=span();return Array.from({length:b-a+1},(_,i)=>daysOf(YEAR,a+i)).flat()};
 const say=(t,retry)=>{$('status').textContent=t;again=retry||null;$('retry').hidden=!retry};
 // 유력한 날: 가능한 사람이 가장 많은 날(두 명 이상). 같으면 불가능한 사람이 적은 날.
 function top(){
-  const l=monthDays().map(k=>[k,fans(k).length,who(k).length]),n=Math.max(0,...l.map(x=>x[1]));
+  const l=scope().map(k=>[k,fans(k).length,who(k).length]),n=Math.max(0,...l.map(x=>x[1]));
   if(n<2)return{n:0,days:[]};
   const a=l.filter(x=>x[1]===n),c=Math.min(...a.map(x=>x[2]));
   return{n,c,days:a.filter(x=>x[2]===c).map(x=>x[0])};
@@ -187,13 +196,14 @@ async function enter(){
   $('go').disabled=false;draw();
 }
 function draw(){
-  const all=view==='all',[y,m]=ym();
+  off=Math.min(off,span()[1]-span()[0]);
+  const all=view==='all',[y,m]=ym(),title=range?`${meet} (${period()})`:meet;
   $('enter').hidden=view!=='enter';$('home').hidden=view==='enter';$('home').disabled=$('admin').disabled=busy;$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
-  $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임을 고르고 이름과 휴대폰 뒷자리를 적으세요';
+  $('guide').textContent=all?`${title}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${title}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임을 고르고 이름과 휴대폰 뒷자리를 적으세요';
   if(view==='enter')return;
   $('modes').hidden=all;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
-  $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
+  $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=m>=span()[1];
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all?top().days:[];
   // 모임 현황은 모두의 답을, 내 날짜 고르기는 내가 고른 날만 보여 준다.
   const cells=Array.from({length:first},()=>document.createElement('span'));
@@ -215,9 +225,8 @@ function draw(){
   }
   $('days').replaceChildren(...cells);
   if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
-  // 일수는 달력처럼 보고 있는 달만 센다.
-  const inMonth=a=>a.filter(k=>k>=today&&k.startsWith(iso(y,m,1).slice(0,7))).length,mineOn=v=>inMonth(next(v));
-  $('detail').textContent=!all?(mine()||want.size?`${m+1}월에 내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
+  const S=new Set(scope()),inMonth=a=>a.filter(k=>S.has(k)).length,mineOn=v=>inMonth(next(v));
+  $('detail').textContent=!all?(mine()||want.size?`${range?'':`${m+1}월에 `}내가 고른 날: 가능 ${mineOn('like')}일, 불가능 ${mineOn('off')}일`:'아직 고른 날이 없습니다.')
     :sel?`${short(sel)}${T.includes(sel)?' ★ 유력한 날':''}\n가능: ${fans(sel).join(', ')||'없음'}\n불가능: ${who(sel).join(', ')||'없음'}`
     :(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')+(mine()?'':'\n내 답이 아직 없습니다. 내 날짜 고르기에서 골라 주세요.');
   $('del').disabled=busy||!mine();$('alllike').disabled=$('alloff').disabled=busy;
@@ -225,9 +234,9 @@ function draw(){
   $('hint').textContent=`${mode==='like'?'가능한':'불가능한'} 날을 누르세요. 다시 누르면 해제됩니다.`;
   $('done').disabled=$('reset').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
   if(!all)return;
-  $('top').textContent=topText()||'이 달에는 두 명 이상 가능하다고 한 날이 아직 없습니다.';
+  $('top').textContent=topText()||(S.size?`${range?'이 기간':'이 달'}에는 두 명 이상 가능하다고 한 날이 아직 없습니다.`:'후보 기간이 지났습니다.');
   $('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
-  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=inMonth(d),h=inMonth(e);li.textContent=`${a}: ${m+1}월 ${[h&&`가능 ${h}일`,c&&`불가능 ${c}일`].filter(Boolean).join(', ')||'고른 날 없음'}`;return li}));
+  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=inMonth(d),h=inMonth(e);li.textContent=`${a}: ${range?'':`${m+1}월 `}${[h&&`가능 ${h}일`,c&&`불가능 ${c}일`].filter(Boolean).join(', ')||'고른 날 없음'}`;return li}));
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
 }
 $('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};
@@ -273,7 +282,7 @@ async function erase(){
   catch(e){say(`날짜를 비우지 못했습니다. ${why(e)}`,erase)}
   busy=false;draw();
 }
-const out=()=>{blank();meet=me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
+const out=()=>{blank();meet=me='';pass='';members=[];server=[];range=null;want.clear();sel='';view='enter';draw();list()};
 const leave=go=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,go):go()};
 $('home').onclick=()=>leave(out);
 $('admin').onclick=()=>leave(()=>{want.clear();location.href='admin.html'});
