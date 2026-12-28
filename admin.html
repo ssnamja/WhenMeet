@@ -38,7 +38,8 @@ dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;backgrou
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog h2{margin:0 0 12px}
 #askr{margin-top:16px}
-.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.pair select{padding:10px 4px;min-width:0}
 #period{white-space:pre-line;margin:12px 0 0;font-weight:600}
 dialog p{white-space:pre-line}
 dialog button{flex:1}
@@ -85,7 +86,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 const $=i=>document.getElementById(i);
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
 // 비밀번호는 이 화면이 열려 있는 동안만 기억하고 브라우저에 저장하지 않는다.
-// 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 12개월을 고를 수 있다. index.html의 START와 같게 둔다.
+// 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 다음 해 12월까지 기간으로 고를 수 있다. index.html의 START와 같게 둔다.
 // 달은 '연도*12+월(0부터)' 숫자로 다뤄 해를 넘겨도 이어지게 한다.
 const START='2027-01',key=n=>`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}`,num=k=>Number(k.slice(0,4))*12+Number(k.slice(5,7))-1;
 const M0=Math.max(num(START),new Date().getFullYear()*12+new Date().getMonth());
@@ -150,24 +151,25 @@ function draw(){
 function ask({title,text='',label='',value='',code=false,range,date,yes='예',no='아니오'},fn){
   $('askt').textContent=title;$('askp').textContent=text;$('askp').hidden=!text;$('askb').hidden=!label;$('askl').textContent=label;$('aske').textContent='';
   $('askday').hidden=!date;if(date){$('askd').value=date.value;$('askd').min=date.min;$('askd').max=date.max;tally()}
-  $('askr').hidden=range===undefined;fill(range);$('rf').value=range?.[0]||'';$('rt').value=range?.[1]||'';$('rt').disabled=!range;showRange();
+  $('askr').hidden=range===undefined;fill(range);$('rf').value=range?.[0]||'';$('rt').value=range?.[1]||'';showRange();
   $('aski').value=value;$('aski').inputMode=code?'numeric':'text';$('aski').maxLength=code?4:50;
   $('yes').textContent=yes;$('no').textContent=no;onYes=fn;$('ask').showModal();if(label)$('aski').focus();else $('no').focus();
 }
 // 후보 기간 고르기. 시작 달을 비우면 기간 없이 이번 달부터 12개월이 된다. 달은 연도별로 묶고, 이미 정한 기간이 목록 밖이면 거기까지 늘린다.
 function fill(r){
-  const a=Math.min(M0,r?num(r[0]):M0),b=Math.max(M0+11,r?num(r[1]):0);
+  const a=Math.min(M0,r?num(r[0]):M0),b=Math.max((Math.floor(M0/12)+2)*12-1,r?num(r[1]):0);
   for(const[id,first]of[['rf','정하지 않음'],['rt','-']]){
-    const g={};for(let n=a;n<=b;n++)(g[Math.floor(n/12)]??=[]).push(new Option(`${n%12+1}월`,key(n)));
+    const g={};for(let n=a;n<=b;n++)(g[Math.floor(n/12)]??=[]).push(new Option(`${yr(key(n)).slice(2)}${n%12+1}월`,key(n)));
     $(id).replaceChildren(new Option(first,''),...Object.keys(g).map(y=>{const o=document.createElement('optgroup');o.label=`${y}년`;o.append(...g[y]);return o}));
   }
 }
 // 고른 기간을 연도까지 풀어 보여 준다.
-const showRange=()=>{const w=k=>`${k.slice(0,4)}년 ${Number(k.slice(5))}월`,[a,b]=chosen()||[key(M0),key(M0+11)];$('askrn').textContent=`${w(a)}부터 ${w(b)}까지`};
-$('rt').onchange=()=>showRange();
-$('rf').onchange=()=>{const a=$('rf').value;$('rt').disabled=!a;if(!a||$('rt').value<a)$('rt').value=a;showRange()};
+const showRange=()=>{const w=k=>`${k.slice(0,4)}년 ${Number(k.slice(5))}월`,[a,b]=chosen()||[key(M0),key(M0+11)];$('askrn').textContent=`${w(a)}부터 ${w(b)}까지`;$('aske').textContent=''};
+// 끝 달만 고르면 시작 달도 같은 달로 맞춘다.
+$('rt').onchange=()=>{if(!$('rf').value)$('rf').value=$('rt').value;showRange()};
+$('rf').onchange=()=>{const a=$('rf').value;if(!a||$('rt').value<a)$('rt').value=a;showRange()};
 const chosen=()=>$('rf').value?[$('rf').value,$('rt').value||$('rf').value]:null;
-$('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const r=await onYes($('aski').value.trim(),chosen(),$('askd').value);if(r===true)$('ask').close();else $('aske').textContent=r};
+$('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const c=chosen();if(!$('askr').hidden&&c&&num(c[1])-num(c[0])>11){$('aske').textContent='기간은 12개월까지 정할 수 있습니다.';return}const r=await onYes($('aski').value.trim(),chosen(),$('askd').value);if(r===true)$('ask').close();else $('aske').textContent=r};
 $('no').onclick=()=>$('ask').close();
 $('ask').oncancel=$('one').oncancel=$('mset').oncancel=e=>{if(busy)e.preventDefault()};
 $('enter').onsubmit=async e=>{
