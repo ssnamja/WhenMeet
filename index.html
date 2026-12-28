@@ -41,6 +41,10 @@ button:disabled{opacity:.35;cursor:default}
 .star{color:var(--star);font-size:14px;margin-left:1px}
 .days .off:not(.want) .star,.days .like:not(.want) .star{color:inherit}
 .days .num{white-space:nowrap}
+.tags{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.t-like{color:var(--sat)}
+.t-off{color:var(--sun)}
+.days .off:not(.want) small,.days .like:not(.want) small{color:inherit}
 .days .off{background:var(--red);color:#fff}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
 #legend{font-size:14px;margin:8px 0 0}
@@ -214,9 +218,11 @@ function draw(){
     b.className=[w===0?'sun':w===6?'sat':'',my||(all&&c&&c===P.length?'off':c&&l?'both':l?'can':c?'some':''),chg?'want':'',sel===k?'sel':''].join(' ');
     b.setAttribute('aria-pressed',sel===k);
     b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${l?`, ${l}명 가능`:''}${c?`, ${c}명 불가능`:''}${T.includes(k)?', 유력한 날':''}`);
-    // 가능은 늘 윗줄, 불가능은 늘 아랫줄에 둔다.
-    const[up,low]=chg?[my==='like'?'가능':my?'':'해제',my==='off'?'불가능':'']:[l&&`가능 ${l}`,c&&`불가능 ${c}`];
-    if(up||low)for(const s of low?[up||'\u00a0',low]:[up]){const e=document.createElement('small');e.textContent=s;b.append(e)}
+    // 하나면 가운데, 둘 다 있으면 가능을 위, 불가능을 아래에 둔다.
+    const tags=chg?[[my==='off'?'불가능':my?'가능':'해제',my]]:[[l&&`가능 ${l}`,'like'],[c&&`불가능 ${c}`,'off']];
+    const box=document.createElement('span');box.className='tags';
+    for(const[s,v]of tags)if(s){const e=document.createElement('small');e.textContent=s;e.className=v&&'t-'+v;box.append(e)}
+    if(box.childElementCount)b.append(box);
     cells.push(b);
   }
   $('days').replaceChildren(...cells);
