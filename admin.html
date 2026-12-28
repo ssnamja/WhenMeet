@@ -55,6 +55,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 #onem{font-weight:600;margin:12px 0 0}
 #onem:empty{display:none}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mrow{margin-top:12px}
 </style>
 </head>
 <body>
@@ -66,7 +67,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <div id="inside" hidden>
 <label for="meets">모임</label><select id="meets"></select>
 <p id="period"></p>
-<div class="row" id="mrow"><button id="madd">새 모임</button><button id="mopen">모임 설정</button><button id="reload">새로고침</button></div>
+<div class="acts" id="mrow"><button id="madd">새 모임</button><button id="reload">새로고침</button><button id="mper">기간 정하기</button><button id="mopen">모임 설정</button></div>
 <section id="roster">
 <h2 id="ptitle"></h2><ul id="people"></ul>
 <form id="add"><h2>명단 추가</h2><label for="lines">한 줄에 한 명씩, 이름과 번호 4자리를 띄어 적으세요</label><textarea id="lines" placeholder="홍길동 1234&#10;김철수 5678" autocomplete="off" spellcheck="false"></textarea>
@@ -74,7 +75,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 </section>
 </div>
 <dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><div id="askr"><label for="rf">후보 기간</label><div class="pair"><select id="rf"></select><span>~</span><select id="rt" aria-label="후보 기간 끝 달"></select></div></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
-<dialog id="mset" aria-labelledby="msett"><div class="top"><h2 id="msett"></h2><button id="mclose" aria-label="닫기">✕</button></div><p id="msetp"></p><div class="acts"><button id="mper">기간 정하기</button><button id="mname">이름 바꾸기</button><button id="mnext">다음 모임 만들기</button><button id="mhide"></button><button id="mdel">모임 지우기</button></div></dialog>
+<dialog id="mset" aria-labelledby="msett"><div class="top"><h2 id="msett"></h2><button id="mclose" aria-label="닫기">✕</button></div><p id="msetp"></p><div class="acts"><button id="mname">이름 바꾸기</button><button id="mnext">다음 모임 만들기</button><button id="mhide"></button><button id="mdel">모임 지우기</button></div></dialog>
 <dialog id="one" aria-labelledby="onet"><div class="top"><h2 id="onet"></h2><button id="oclose" aria-label="닫기">✕</button></div><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">날짜 비우기</button><button id="oremove">명단에서 빼기</button></div><p id="onem" role="status"></p></dialog>
 </main>
 <script>
@@ -123,7 +124,7 @@ function draw(){
   if($('inside').hidden)return;
   $('meets').replaceChildren(new Option(meetings.length?'관리할 모임을 선택하세요':'아직 모임이 없습니다',''),...meetings.map(x=>new Option(x.name+(x.hidden?' (숨김)':''),x.name)));
   $('meets').value=cur;
-  $('mopen').hidden=$('period').hidden=$('roster').hidden=!m;
+  $('mopen').hidden=$('mper').hidden=$('period').hidden=$('roster').hidden=!m;
   if(!m)return;
   $('mhide').textContent=m.hidden?'목록에 다시 보이기':'목록에서 숨기기';
   $('period').textContent=`후보 기간: ${m.range?months(m.range):'정하지 않음 (1년 전체)'}`;
