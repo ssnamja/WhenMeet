@@ -1,8 +1,9 @@
 /** @OnlyCurrentDoc */
 // "모임" 탭: 한 줄에 모임 하나. A열 모임 이름, B열 참여자(쉼표로 구분), C열 비밀번호. 사람이 직접 적는다.
-// "답" 탭: 모임별로 한 사람당 한 줄. 웹페이지가 자동으로 적는다.
+// "결과" 탭: 모임별로 한 사람당 한 줄. 웹페이지가 자동으로 적는다. 열은 제목으로 찾으므로 순서를 바꿔도 되지만 제목 글자는 그대로 둔다.
 const TAB_MEET = '모임';
-const TAB_ANSWER = '답';
+const TAB_ANSWER = '결과';
+const HEAD = ['모임', '이름', '가능한 날', '불가능한 날', '저장 시각'];
 // 관리자: 모임 비밀번호가 맞으면 명단에 없어도 들어간다. 날짜를 고르기 전에는 인원수와 미답자에 넣지 않는다.
 const ADMINS = ['관리자 이름']; // 실제 이름으로 바꿔 쓴다. 공개 저장소에는 실제 이름을 올리지 않는다.
 const MAX_FAIL = 20; // 한 모임의 비밀번호를 10분 안에 이만큼 틀리면 그 모임 입장을 10분 동안 막는다.
@@ -44,11 +45,21 @@ function save(meeting, pw, name, days, likes) {
   if (bad(days) || (likes != null && bad(likes))) throw new Error('날짜 형식이 잘못되었습니다.');
   return change_(meeting, pw, name, (sh, list, i, who) => {
     const time = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
-    const old = i >= 0 && list[i][4] ? list[i][4].split(',') : [];
+    const old = i >= 0 ? list[i].can : [];
     const text = a => Array.from(new Set(a)).sort().join(',');
-    const range = sh.getRange(i < 0 ? list.length + 2 : i + 2, 1, 1, 5);
-    range.setNumberFormat('@');
-    range.setValues([[who.meeting, who.me, text(days), time, text((likes || old).filter(d => !days.includes(d)))]]);
+    const row = {
+      '모임': who.meeting,
+      '이름': who.me,
+      '가능한 날': text((likes || old).filter(d => !days.includes(d))),
+      '불가능한 날': text(days),
+      '저장 시각': time,
+    };
+    const at = cols_(sh);
+    HEAD.forEach(h => {
+      const cell = sh.getRange(i < 0 ? list.length + 2 : i + 2, at[h], 1, 1);
+      cell.setNumberFormat('@');
+      cell.setValues([[row[h]]]);
+    });
   });
 }
 
@@ -65,8 +76,8 @@ function change_(meeting, pw, name, work) {
   lock.waitLock(20000);
   try {
     const sh = answers_();
-    const list = rows_(sh, 5);
-    work(sh, list, list.findIndex(r => r[0] === who.meeting && r[1] === who.me), who);
+    const list = replies_(sh);
+    work(sh, list, list.findIndex(r => r.meeting === who.meeting && r.name === who.me), who);
     SpreadsheetApp.flush();
     return state_(who);
   } finally {
@@ -77,9 +88,9 @@ function change_(meeting, pw, name, work) {
 // 화면에 필요한 값: 내 이름, 명단, 명단에 있는 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]
 function state_(who) {
   const extra = ADMINS.filter(a => !who.members.some(x => key_(x) === key_(a)));
-  const people = rows_(answers_(), 5)
-    .filter(r => r[0] === who.meeting && (who.members.includes(r[1]) || extra.includes(r[1])))
-    .map(r => [r[1], r[2] ? r[2].split(',') : [], r[4] ? r[4].split(',') : []]);
+  const people = replies_(answers_())
+    .filter(r => r.meeting === who.meeting && (who.members.includes(r.name) || extra.includes(r.name)))
+    .map(r => [r.name, r.off, r.can]);
   const joined = extra.filter(a => people.some(p => p[0] === a));
   return { me: who.me, members: who.members.concat(joined), people: people };
 }
@@ -87,6 +98,7 @@ function state_(who) {
 function member_(meeting, pw, name) {
   const m = open_(meeting, pw);
   if (m.stop) return { stop: m.stop };
+  ready_();
   const key = key_(name);
   const me = key && m.members.concat(ADMINS).find(x => key_(x) === key);
   return me ? { meeting: m.name, me: me, members: m.members } : { stop: 'denied' };
@@ -127,17 +139,47 @@ function meets_() {
 }
 
 function answers_() {
-  const sh = tab_(TAB_ANSWER, ['모임', '이름', '불가능한 날', '저장 시각', '가능한 날']);
-  // 모임 구분이 없던 이전 형식이면 맨 앞에 모임 열을 끼워 넣는다.
-  if (sh.getRange(1, 1, 1, 1).getDisplayValues()[0][0] === '이름') {
-    sh.insertColumnBefore(1);
-    sh.getRange(1, 1, 1, 1).setValues([['모임']]);
+  return tab_(TAB_ANSWER, HEAD);
+}
+
+// 이전 이름인 "답" 탭이 있으면 한 번만 열 순서를 맞추고 이름을 바꾼다. 저장된 답은 열과 함께 옮겨진다.
+function ready_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSheetByName(TAB_ANSWER)) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const old = ss.getSheetByName('답');
+    if (ss.getSheetByName(TAB_ANSWER) || !old) return;
+    HEAD.forEach((h, i) => {
+      const now = cols_(old)[h];
+      if (now !== i + 1) old.moveColumns(old.getRange(1, now, old.getMaxRows(), 1), i + 1);
+    });
+    old.setName(TAB_ANSWER);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
   }
-  // 가능한 날 열이 없던 이전 형식이면 제목을 맞춘다.
-  if (!sh.getRange(1, 5, 1, 1).getDisplayValues()[0][0]) {
-    sh.getRange(1, 3, 1, 3).setValues([['불가능한 날', '저장 시각', '가능한 날']]);
-  }
-  return sh;
+}
+
+// 제목 줄에서 각 열의 위치를 찾는다.
+function cols_(sh) {
+  const head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0].map(key_);
+  const at = {};
+  HEAD.forEach(h => {
+    at[h] = head.indexOf(key_(h)) + 1;
+    if (!at[h]) throw new Error('시트 첫 줄에서 "' + h + '" 제목을 찾지 못했습니다.');
+  });
+  return at;
+}
+
+function replies_(sh) {
+  const at = cols_(sh);
+  const days = v => (v ? v.split(',') : []);
+  return rows_(sh, sh.getLastColumn()).map(r => {
+    const v = h => r[at[h] - 1];
+    return { meeting: v('모임'), name: v('이름'), can: days(v('가능한 날')), off: days(v('불가능한 날')) };
+  });
 }
 
 function tab_(title, head) {
