@@ -76,7 +76,7 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <div class="row"><button class="main" id="addgo">추가</button></div></form>
 </section>
 </div>
-<dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><div id="askday"><label for="askd">확정할 날짜</label><input type="date" id="askd"><p id="askn" aria-live="polite"></p></div><div id="askr"><label for="rf">후보 기간</label><div class="pair"><select id="rf"></select><span>~</span><select id="rt" aria-label="후보 기간 끝 달"></select></div></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
+<dialog id="ask" aria-labelledby="askt"><form id="askf"><h2 id="askt"></h2><p id="askp"></p><div id="askb"><label for="aski" id="askl"></label><input id="aski" autocomplete="off"></div><div id="askday"><label for="askd">확정할 날짜</label><input type="date" id="askd"><p id="askn" aria-live="polite"></p></div><div id="askr"><label for="rf">후보 기간</label><div class="pair"><select id="rf"></select><span>~</span><select id="rt" aria-label="후보 기간 끝 달"></select></div><p id="askrn" aria-live="polite"></p></div><p id="aske" role="alert"></p><div class="row"><button class="main" id="yes">예</button><button type="button" id="no">아니오</button></div></form></dialog>
 <dialog id="mset" aria-labelledby="msett"><div class="top"><h2 id="msett"></h2><button id="mclose" aria-label="닫기">✕</button></div><p id="msetp"></p><div class="acts"><button id="mper">기간 정하기</button><button id="mfix"></button><button id="mname">이름 바꾸기</button><button id="mnext">다음 모임 만들기</button><button id="mhide"></button><button id="mdel">모임 지우기</button></div></dialog>
 <dialog id="one" aria-labelledby="onet"><div class="top"><h2 id="onet"></h2><button id="oclose" aria-label="닫기">✕</button></div><p id="onep"></p><div class="acts"><button id="oname">이름 고치기</button><button id="ocode">번호 바꾸기</button><button id="ounlock">잠금 풀기</button><button id="oclear">날짜 비우기</button><button id="oremove">명단에서 빼기</button></div><p id="onem" role="status"></p></dialog>
 </main>
@@ -85,8 +85,12 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 const $=i=>document.getElementById(i);
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
 // 비밀번호는 이 화면이 열려 있는 동안만 기억하고 브라우저에 저장하지 않는다.
-// 고를 수 있는 연도. index.html의 YEAR와 같게 둔다.
-const YEAR=2027;
+// 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 12개월을 고를 수 있다. index.html의 START와 같게 둔다.
+// 달은 '연도*12+월(0부터)' 숫자로 다뤄 해를 넘겨도 이어지게 한다.
+const START='2027-01',key=n=>`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}`,num=k=>Number(k.slice(0,4))*12+Number(k.slice(5,7))-1;
+const M0=Math.max(num(START),new Date().getFullYear()*12+new Date().getMonth());
+// 올해가 아니면 연도를 붙인다.
+const yr=k=>Number(k.slice(0,4))===Math.floor(M0/12)?'':`${k.slice(0,4)}년 `;
 let pass='',meetings=[],cur='',who='',busy=false,onYes=null;
 const STOP={wrongPw:'비밀번호가 맞지 않습니다.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noSetup:'관리자 비밀번호가 아직 설정되지 않았습니다. Apps Script의 스크립트 속성에 ADMIN_PW를 넣으세요.'};
 const say=t=>{$('status').textContent=t};
@@ -111,15 +115,15 @@ async function run(act,arg,done){
   busy=false;draw();return out;
 }
 // 고른 날을 '1월 가능 2일, 불가능 1일 / 2월 가능 3일'처럼 달마다 나눠 적는다.
-const day=k=>{const[y,m,d]=k.split('-').map(Number);return`${m}/${d}(${'일월화수목금토'[new Date(y,m-1,d).getDay()]})`};
-const months=r=>{const[a,b]=r.map(x=>Number(x.slice(5)));return a===b?`${a}월`:`${a}월 ~ ${b}월`};
+const day=k=>{const[y,m,d]=k.split('-').map(Number);return`${yr(k)}${m}/${d}(${'일월화수목금토'[new Date(y,m-1,d).getDay()]})`};
+const months=([a,b])=>{const w=k=>`${yr(k)||(a.slice(0,4)!==b.slice(0,4)?`${k.slice(0,4)}년 `:'')}${Number(k.slice(5))}월`;return a===b?w(a):`${w(a)} ~ ${w(b)}`};
 const inside=(m,p)=>Object.keys(p.months).filter(k=>!m.range||(k>=m.range[0]&&k<=m.range[1]));
 // 후보 기간이 있으면 그 기간에 고른 날이 있어야 답한 것으로 본다.
 const answered=(m,p)=>m.range?inside(m,p).length>0:!!p.time;
 // 후보 기간이 있으면 기간 전체를 합쳐 적는다.
 const total=(m,p)=>{const[c,o]=inside(m,p).reduce((s,k)=>[s[0]+p.months[k][0],s[1]+p.months[k][1]],[0,0]);return[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')};
 const picked=(m,p)=>m.range?total(m,p):byMonth(p);
-const byMonth=p=>Object.keys(p.months).sort().map(k=>{const[c,o]=p.months[k];return`${Number(k.slice(5))}월 ${[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')}`}).join(' / ')||'고른 날 없음';
+const byMonth=p=>Object.keys(p.months).sort().map(k=>{const[c,o]=p.months[k];return`${yr(k)}${Number(k.slice(5))}월 ${[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')}`}).join(' / ')||'고른 날 없음';
 function draw(){
   const m=meet();
   $('go').disabled=busy;
@@ -146,13 +150,22 @@ function draw(){
 function ask({title,text='',label='',value='',code=false,range,date,yes='예',no='아니오'},fn){
   $('askt').textContent=title;$('askp').textContent=text;$('askp').hidden=!text;$('askb').hidden=!label;$('askl').textContent=label;$('aske').textContent='';
   $('askday').hidden=!date;if(date){$('askd').value=date.value;$('askd').min=date.min;$('askd').max=date.max;tally()}
-  $('askr').hidden=range===undefined;$('rf').value=range?.[0]||'';$('rt').value=range?.[1]||'';$('rt').disabled=!range;
+  $('askr').hidden=range===undefined;fill(range);$('rf').value=range?.[0]||'';$('rt').value=range?.[1]||'';$('rt').disabled=!range;showRange();
   $('aski').value=value;$('aski').inputMode=code?'numeric':'text';$('aski').maxLength=code?4:50;
   $('yes').textContent=yes;$('no').textContent=no;onYes=fn;$('ask').showModal();if(label)$('aski').focus();else $('no').focus();
 }
-// 후보 기간 고르기. 시작 달을 비우면 기간 없이 한 해 전체가 된다.
-{const L=Array.from({length:12},(_,i)=>[`${i+1}월`,`${YEAR}-${String(i+1).padStart(2,'0')}`]),fill=(id,first)=>$(id).replaceChildren(new Option(first,''),...L.map(x=>new Option(...x)));fill('rf','정하지 않음');fill('rt','-')}
-$('rf').onchange=()=>{const a=$('rf').value;$('rt').disabled=!a;if(!a||$('rt').value<a)$('rt').value=a};
+// 후보 기간 고르기. 시작 달을 비우면 기간 없이 이번 달부터 12개월이 된다. 달은 연도별로 묶고, 이미 정한 기간이 목록 밖이면 거기까지 늘린다.
+function fill(r){
+  const a=Math.min(M0,r?num(r[0]):M0),b=Math.max(M0+11,r?num(r[1]):0);
+  for(const[id,first]of[['rf','정하지 않음'],['rt','-']]){
+    const g={};for(let n=a;n<=b;n++)(g[Math.floor(n/12)]??=[]).push(new Option(`${n%12+1}월`,key(n)));
+    $(id).replaceChildren(new Option(first,''),...Object.keys(g).map(y=>{const o=document.createElement('optgroup');o.label=`${y}년`;o.append(...g[y]);return o}));
+  }
+}
+// 고른 기간을 연도까지 풀어 보여 준다.
+const showRange=()=>{const w=k=>`${k.slice(0,4)}년 ${Number(k.slice(5))}월`,[a,b]=chosen()||[key(M0),key(M0+11)];$('askrn').textContent=`${w(a)}부터 ${w(b)}까지`};
+$('rt').onchange=()=>showRange();
+$('rf').onchange=()=>{const a=$('rf').value;$('rt').disabled=!a;if(!a||$('rt').value<a)$('rt').value=a;showRange()};
 const chosen=()=>$('rf').value?[$('rf').value,$('rt').value||$('rf').value]:null;
 $('askf').onsubmit=async e=>{e.preventDefault();if(busy)return;$('aske').textContent='';const r=await onYes($('aski').value.trim(),chosen(),$('askd').value);if(r===true)$('ask').close();else $('aske').textContent=r};
 $('no').onclick=()=>$('ask').close();
@@ -182,12 +195,12 @@ const best=m=>{
   return Object.keys(m.days).filter(k=>k>=now&&m.days[k][0]&&(!m.range||(k.slice(0,7)>=m.range[0]&&k.slice(0,7)<=m.range[1]))).sort((a,b)=>m.days[b][0]-m.days[a][0]||m.days[a][1]-m.days[b][1]||(a<b?-1:1))[0]||'';
 };
 $('mfix').onclick=()=>{
-  const m=meet(),[a,b]=m.range||[`${YEAR}-01`,`${YEAR}-12`],[y,n]=b.split('-').map(Number);
+  const m=meet(),[a,b]=m.range||[key(M0),key(M0+11)],[y,n]=b.split('-').map(Number);
   if(m.fixed)return ask({title:'확정을 취소하시겠습니까?',text:`${day(m.fixed)} 확정을 취소하면 참여자가 다시 답을 바꿀 수 있습니다.`},()=>run('fixDate',{meeting:m.name,date:''},'확정을 취소했습니다.'));
   ask({title:'날짜 확정',text:'참여자 화면 맨 위에 확정한 날짜가 나옵니다. 확정한 뒤에는 참여자가 답을 바꿀 수 없습니다.',date:{value:best(m),min:`${a}-01`,max:`${b}-${new Date(y,n,0).getDate()}`},yes:'확정',no:'취소'},(_,r,d)=>d?run('fixDate',{meeting:m.name,date:d},`${day(d)}로 확정했습니다.`):'날짜를 고르세요.');
 };
-// 지금 기간 바로 뒤의 같은 길이를 먼저 골라 둔다. 해를 넘기면 비워 둔다.
-const after=r=>{if(!r)return null;const[a,b]=r.map(x=>Number(x.slice(5))),e=b+b-a+1;return e>12?null:[b+1,e].map(n=>`${YEAR}-${String(n).padStart(2,'0')}`)};
+// 지금 기간 바로 뒤의 같은 길이를 먼저 골라 둔다. 이미 지난 달이면 비워 둔다.
+const after=r=>{if(!r)return null;const[a,b]=r.map(num);return b+1<M0?null:[key(b+1),key(b+b-a+1)]};
 $('mnext').onclick=()=>{
   const m=meet();
   ask({title:'다음 모임 만들기',text:`${m.name}의 이름과 번호만 복사해 새 모임을 엽니다. 날짜는 빈 상태로 시작합니다.\n${m.name}은(는) 답을 남긴 채 참여자 목록에서 숨깁니다.`,label:'새 모임 이름',range:after(m.range),yes:'만들기',no:'취소'},(v,r)=>run('nextMeeting',{meeting:m.name,name:v,range:r,go:v.replace(/\s+/g,' ')},'다음 모임을 만들었습니다.'));

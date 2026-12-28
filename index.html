@@ -110,13 +110,14 @@ dialog button{flex:1}
 const $=i=>document.getElementById(i),W='일월화수목금토';
 const now=new Date(),pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
-// 2027년만 고른다. 2027년이 되면 지난 날은 자동으로 막힌다.
-const YEAR=2027,real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>iso(YEAR,0,1)?real:iso(YEAR,0,1);
-const M0=now.getFullYear()===YEAR?now.getMonth():0;
+// 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 12개월을 보여 주고, 지난 날은 자동으로 막힌다.
+const START='2027-01-01',real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>START?real:START;
+// 달은 '연도*12+월(0부터)' 숫자로 다뤄 해를 넘겨도 이어지게 한다.
+const num=k=>Number(k.slice(0,4))*12+Number(k.slice(5,7))-1,split=n=>[Math.floor(n/12),n%12],M0=num(today);
 // view: 'enter' 입장, 'all' 모임 현황(첫 화면), 'pick' 내 날짜 고르기.
 // mode: 내 날짜 고르기에서 날짜를 누를 때 하는 일('like' 가능으로 선택, 'off' 불가능으로 선택).
 // server: 시트에 저장된 모두의 답. want: 골랐지만 아직 저장하지 않은 날('off' 불가능한 날, 'like' 가능한 날, '' 해제).
-// range: 모임의 후보 기간 ['2027-01','2027-02']. 없으면 null이고 한 해를 모두 고를 수 있다.
+// range: 모임의 후보 기간 ['2027-01','2027-02']. 없으면 null이고 이번 달부터 12개월을 고를 수 있다.
 // fixed: 관리자가 확정한 날짜. 있으면 답을 바꿀 수 없다.
 let range=null,fixed=null,meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',mode='like',busy=false,again=null,onYes=null;
 const want=new Map();
@@ -139,15 +140,15 @@ const within=k=>!range||(k.slice(0,7)>=range[0]&&k.slice(0,7)<=range[1]);
 const everyone=()=>range?server.filter(p=>[...p[1],...p[2]].some(within)):server;
 const who=k=>everyone().filter(p=>p[1].includes(k)).map(p=>p[0]);
 const fans=k=>everyone().filter(p=>p[2].includes(k)).map(p=>p[0]);
-// 넘겨 볼 수 있는 첫 달과 마지막 달(0이 1월). 지난 달은 빼되, 기간이 다 지났으면 마지막 달을 보여 준다.
-const span=()=>{const[a,b]=range?range.map(x=>Number(x.slice(5))-1):[0,11];return[Math.min(Math.max(M0,a),b),b]};
-const ym=()=>[YEAR,span()[0]+off];
-const period=()=>{if(!range)return'';const[a,b]=range.map(x=>Number(x.slice(5)));return a===b?`${a}월`:`${a}~${b}월`};
+// 넘겨 볼 수 있는 첫 달과 마지막 달. 지난 달은 빼되, 기간이 다 지났으면 마지막 달을 보여 준다.
+const span=()=>{const[a,b]=range?range.map(num):[M0,M0+11];return[Math.min(Math.max(M0,a),b),b]};
+const ym=()=>split(span()[0]+off);
+const period=()=>{if(!range)return'';const[[y,a],[z,b]]=range.map(x=>split(num(x))),Y=y===split(M0)[0]&&y===z?'':`${y}년 `;return Y+(y!==z?`${a+1}월~${z}년 ${b+1}월`:a===b?`${a+1}월`:`${a+1}~${b+1}월`)};
 const short=k=>{const[y,m,d]=k.split('-').map(Number);return`${m}/${d}(${W[new Date(y,m-1,d).getDay()]})`};
 const daysOf=(y,m)=>{const n=new Date(y,m+1,0).getDate();return Array.from({length:n},(_,i)=>iso(y,m,i+1)).filter(k=>k>=today)};
 const monthDays=()=>daysOf(...ym());
 // 일수와 유력한 날을 세는 범위. 기간이 있으면 기간 전체, 없으면 보고 있는 달.
-const scope=()=>{if(!range)return monthDays();const[a,b]=span();return Array.from({length:b-a+1},(_,i)=>daysOf(YEAR,a+i)).flat()};
+const scope=()=>{if(!range)return monthDays();const[a,b]=span();return Array.from({length:b-a+1},(_,i)=>daysOf(...split(a+i))).flat()};
 const say=(t,retry)=>{$('status').textContent=t;again=retry||null;$('retry').hidden=!retry};
 // 유력한 날: 가능한 사람이 가장 많은 날(두 명 이상). 같으면 불가능한 사람이 적은 날.
 function top(){
@@ -195,7 +196,7 @@ async function enter(){
       say(STOP[r.stop]);
       if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
     }else{
-      take(r);meet=m;pass=p;blank();view='all';off=fixed?Number(fixed.slice(5,7))-1-span()[0]:0;sel='';say('');
+      take(r);meet=m;pass=p;blank();view='all';off=fixed?num(fixed)-span()[0]:0;sel='';say('');
     }
   }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
   $('go').disabled=false;draw();
@@ -208,7 +209,7 @@ function draw(){
   if(view==='enter')return;
   $('modes').hidden=all;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
-  $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=m>=span()[1];
+  $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=span()[0]+off>=span()[1];
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all&&!fixed?top().days:[];
   $('fixed').hidden=!fixed;$('topbox').hidden=!!fixed;$('tpick').disabled=!!fixed;
   if(fixed){const s=document.createElement('strong');s.textContent=`확정: ${short(fixed)}`;$('fixed').replaceChildren(s,`가능 ${fans(fixed).length}명, 불가능 ${who(fixed).length}명. 날짜가 정해져 답을 더 바꿀 수 없습니다.`)}
