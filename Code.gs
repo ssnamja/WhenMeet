@@ -38,15 +38,17 @@ function load(meeting, pw, name) {
   return who.stop ? who : state_(who);
 }
 
-function save(meeting, pw, name, days) {
-  if (!Array.isArray(days) || days.length > 400 || days.some(d => !/^\d{4}-\d{2}-\d{2}$/.test(d))) {
-    throw new Error('날짜 형식이 잘못되었습니다.');
-  }
+// days: 불가능한 날, likes: 가능한 날. likes 없이 부르면(이전 화면) 저장된 가능한 날을 그대로 둔다.
+function save(meeting, pw, name, days, likes) {
+  const bad = a => !Array.isArray(a) || a.length > 400 || a.some(d => !/^\d{4}-\d{2}-\d{2}$/.test(d));
+  if (bad(days) || (likes != null && bad(likes))) throw new Error('날짜 형식이 잘못되었습니다.');
   return change_(meeting, pw, name, (sh, list, i, who) => {
     const time = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
-    const range = sh.getRange(i < 0 ? list.length + 2 : i + 2, 1, 1, 4);
+    const old = i >= 0 && list[i][4] ? list[i][4].split(',') : [];
+    const text = a => Array.from(new Set(a)).sort().join(',');
+    const range = sh.getRange(i < 0 ? list.length + 2 : i + 2, 1, 1, 5);
     range.setNumberFormat('@');
-    range.setValues([[who.meeting, who.me, Array.from(new Set(days)).sort().join(','), time]]);
+    range.setValues([[who.meeting, who.me, text(days), time, text((likes || old).filter(d => !days.includes(d)))]]);
   });
 }
 
@@ -63,7 +65,7 @@ function change_(meeting, pw, name, work) {
   lock.waitLock(20000);
   try {
     const sh = answers_();
-    const list = rows_(sh, 4);
+    const list = rows_(sh, 5);
     work(sh, list, list.findIndex(r => r[0] === who.meeting && r[1] === who.me), who);
     SpreadsheetApp.flush();
     return state_(who);
@@ -72,12 +74,12 @@ function change_(meeting, pw, name, work) {
   }
 }
 
-// 화면에 필요한 값: 내 이름, 명단, 명단에 있는 사람들의 답 [[이름, [날짜, ...]], ...]
+// 화면에 필요한 값: 내 이름, 명단, 명단에 있는 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]
 function state_(who) {
   const extra = ADMINS.filter(a => !who.members.some(x => key_(x) === key_(a)));
-  const people = rows_(answers_(), 4)
+  const people = rows_(answers_(), 5)
     .filter(r => r[0] === who.meeting && (who.members.includes(r[1]) || extra.includes(r[1])))
-    .map(r => [r[1], r[2] ? r[2].split(',') : []]);
+    .map(r => [r[1], r[2] ? r[2].split(',') : [], r[4] ? r[4].split(',') : []]);
   const joined = extra.filter(a => people.some(p => p[0] === a));
   return { me: who.me, members: who.members.concat(joined), people: people };
 }
@@ -125,11 +127,15 @@ function meets_() {
 }
 
 function answers_() {
-  const sh = tab_(TAB_ANSWER, ['모임', '이름', '안 되는 날', '저장 시각']);
+  const sh = tab_(TAB_ANSWER, ['모임', '이름', '불가능한 날', '저장 시각', '가능한 날']);
   // 모임 구분이 없던 이전 형식이면 맨 앞에 모임 열을 끼워 넣는다.
   if (sh.getRange(1, 1, 1, 1).getDisplayValues()[0][0] === '이름') {
     sh.insertColumnBefore(1);
     sh.getRange(1, 1, 1, 1).setValues([['모임']]);
+  }
+  // 가능한 날 열이 없던 이전 형식이면 제목을 맞춘다.
+  if (!sh.getRange(1, 5, 1, 1).getDisplayValues()[0][0]) {
+    sh.getRange(1, 3, 1, 3).setValues([['불가능한 날', '저장 시각', '가능한 날']]);
   }
   return sh;
 }

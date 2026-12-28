@@ -6,7 +6,7 @@
 <title>우리 언제 만날까?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--soft:light-dark(#fde9e6,#3b1f1c)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1b7443,#237a49);--soft:light-dark(#fde9e6,#3b1f1c)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
@@ -33,14 +33,28 @@ button:disabled{opacity:.35;cursor:default}
 .week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .week span{text-align:center;font-size:14px;font-weight:600;padding:6px 0;border-bottom:2px solid var(--ink)}
 .days>*{min-height:62px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px}
-.days small{font-size:13px;line-height:1.2;font-weight:600}
+.days small{font-size:clamp(10px,3vw,13px);letter-spacing:-.05em;white-space:nowrap;line-height:1.2;font-weight:600}
 .sun{color:var(--sun)}.sat{color:var(--sat)}
 .days .some{background:var(--soft)}
 .days .off{background:var(--red);color:#fff}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
-#detail{border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
+#detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
 select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
+.days .like{background:var(--like);color:#fff}
+.days .want{outline:2px dashed var(--mute);outline-offset:-4px;background:var(--bg);color:var(--ink)}
+.days .want.off{outline-color:var(--red)}
+.days .want.like{outline-color:var(--like)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#mkoff[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#mklike[aria-pressed=true]{background:var(--like);border-color:var(--like);color:#fff}
+#done{width:100%}
+.days button:focus-visible{outline:3px solid var(--sat);outline-offset:-3px}
+dialog{width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:20px}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+dialog h2{margin:0 0 12px}
+dialog p{white-space:pre-line}
+dialog button{flex:1}
 #people{list-style:none;margin:0;padding:0}
 #people li{border-bottom:1px solid var(--line);padding:8px 0}
 </style>
@@ -62,15 +76,19 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 <p id="status" role="status"></p>
 <button id="retry" hidden>다시 시도</button>
 <section id="pick" hidden>
-<div class="row"><button class="main" id="none">안 되는 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 답 삭제</button></div>
+<div class="duo"><button id="mklike">가능</button><button id="mkoff">불가능</button></div>
+<div class="row"><button class="main" id="done">선택 완료</button></div>
+<div class="row" style="margin-top:28px"><button id="none">불가능한 날 없음</button><button id="rename">다른 모임으로</button><button id="del">내 답 삭제</button></div>
 </section>
 <section id="all" hidden>
-<h2>모두 되는 날</h2><p id="best"></p>
+<h2>불가능한 사람이 없는 날</h2><p id="best"></p>
+<h2>가능한 사람이 많은 날</h2><p id="top"></p>
 <div class="row"><button class="main" id="share">정리 결과 복사</button><button id="reload">새로고침</button></div>
 <div id="manual" hidden><label for="out" style="margin-top:12px">아래 글을 길게 눌러 복사하세요</label><textarea id="out" readonly></textarea></div>
 <h2 id="ptitle">답한 사람</h2><ul id="people"></ul>
 <h2>아직 답하지 않은 사람</h2><p id="wait"></p>
 </section>
+<dialog id="ask" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button class="main" id="yes">예</button><button id="no">아니오</button></div></dialog>
 </main>
 <script>
 {
@@ -80,8 +98,9 @@ const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 // 2027년만 고른다. 2027년이 되면 지난 날은 자동으로 막힌다.
 const YEAR=2027,real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>iso(YEAR,0,1)?real:iso(YEAR,0,1);
 const M0=now.getFullYear()===YEAR?now.getMonth():0;
-// server: 시트에 저장된 모두의 답. picks: 내 답, null이면 아직 답하지 않음.
-let meet='',me='',pass='',members=[],view='enter',server=[],picks=null,off=0,sel='',dirty=false,busySave=false,again=null;
+// server: 시트에 저장된 모두의 답. want: 골랐지만 아직 저장하지 않은 날('off' 불가능한 날, 'like' 가능한 날, '' 해제).
+let meet='',me='',pass='',members=[],view='enter',server=[],off=0,sel='',busy=false,again=null,onYes=null;
+const want=new Map();
 // Apps Script 안에서는 바로 부르고, 다른 곳에 올린 화면에서는 인터넷으로 부른다.
 const API='https://script.google.com/macros/s/AKfycbzKHiCukylO47fgp0vzsfQbZLGhEfUlDei5L7J9j0v4TrxwzB98DlPcCdM4CO0DBbdjtg/exec';
 const remote=async(fn,args)=>{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({fn,args})})).json();if(r.error)throw Error(r.error);return r.ok};
@@ -89,10 +108,16 @@ const call=(fn,...a)=>typeof google==='undefined'||!google.script?remote(fn,a):n
 const why=e=>`이유: ${e?.message||e}`;
 // 명단 확인을 통과한 응답만 받아들인다.
 const STOP={denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'이 모임은 아직 비밀번호가 없습니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어진 모임입니다. 새로고침한 뒤 다시 고르세요.'};
-const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members;server=r.people};
+const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;members=r.members;server=r.people.map(p=>[p[0],p[1],p[2]||[]]);for(const[k,v]of want)if(v===saved(k))want.delete(k)};
+// 시트에 저장된 내 답 [이름, 불가능한 날, 가능한 날]. 아직 답하지 않았으면 undefined.
+const mine=()=>server.find(p=>p[0]===me);
+const saved=k=>{const p=mine();return!p?'':p[1].includes(k)?'off':p[2].includes(k)?'like':''};
+const state=k=>want.has(k)?want.get(k):saved(k);
+const next=v=>[...new Set([...(mine()?.[v==='off'?1:2]||[]),...want.keys()])].filter(k=>state(k)===v);
 const waiting=()=>{const a=everyone().map(p=>p[0]);return members.filter(n=>!a.includes(n))};
-const everyone=()=>{const o=server.filter(p=>p[0]!==me);return me&&picks?[...o,[me,picks]]:o};
+const everyone=()=>server;
 const who=k=>everyone().filter(p=>p[1].includes(k)).map(p=>p[0]);
+const fans=k=>everyone().filter(p=>p[2].includes(k)).map(p=>p[0]);
 const ym=()=>{return[YEAR,M0+off]};
 const short=k=>{const[y,m,d]=k.split('-').map(Number);return`${m}/${d}(${W[new Date(y,m-1,d).getDay()]})`};
 const monthDays=()=>{const[y,m]=ym(),n=new Date(y,m+1,0).getDate();return Array.from({length:n},(_,i)=>iso(y,m,i+1)).filter(k=>k>=today)};
@@ -101,28 +126,35 @@ function best(){
   const l=monthDays().map(k=>[k,who(k).length]),min=Math.min(...l.map(x=>x[1]));
   return{min,days:l.filter(x=>x[1]===min).map(x=>x[0])};
 }
+// 불가능한 사람이 가장 적은 날 가운데 가능하다고 한 사람이 가장 많은 날.
+function top(){
+  const l=best().days.map(k=>[k,fans(k).length]),n=Math.max(0,...l.map(x=>x[1]));
+  return n?{n,days:l.filter(x=>x[1]===n).map(x=>x[0])}:{n,days:[]};
+}
+const topText=()=>{const p=top(),b=best();return p.n?`${p.days.map(short).join(', ')} (${p.n}명 가능${b.min?`, ${b.min}명 불가능`:''})`:''};
 function summary(){
   const[y,m]=ym(),b=best(),bad=monthDays().filter(k=>who(k).length);
   const w=waiting();
   return[`[${meet}] ${y}년 ${m+1}월, ${members.length}명 중 ${everyone().length}명 답함`,
-    (b.min?`모두 되는 날 없음. ${b.min}명만 안 되는 날: `:'모두 되는 날: ')+b.days.map(short).join(', '),
-    ...(bad.length?['','안 되는 사람',...bad.map(k=>`${short(k)} ${who(k).join(', ')}`)]:[]),
+    (b.min?`불가능한 사람이 없는 날 없음. ${b.min}명만 불가능한 날: `:'불가능한 사람이 없는 날: ')+b.days.map(short).join(', '),
+    ...(topText()?[`가능한 사람이 많은 날: ${topText()}`]:[]),
+    ...(bad.length?['','불가능한 사람',...bad.map(k=>`${short(k)} ${who(k).join(', ')}`)]:[]),
     ...(w.length?['',`아직 답하지 않은 사람: ${w.join(', ')}`]:[])].join('\n');
 }
-// 누를 때마다 바로 저장한다. 저장 중에 또 누르면 끝난 뒤 마지막 상태를 한 번 더 보낸다.
-async function push(){
-  dirty=true;if(busySave)return;
-  busySave=true;say('저장 중입니다.');
-  try{
-    while(dirty){dirty=false;take(await call('save',meet,pass,me,[...picks]))}
-    say('저장했습니다. 그대로 나가도 됩니다.');
-  }catch(e){dirty=true;say(`저장하지 못했습니다. ${why(e)}`,push)}
-  busySave=false;draw();
+// 예, 아니오를 묻는다. 예를 누를 때만 fn을 부른다.
+function ask(title,text,fn){$('askt').textContent=title;$('askp').textContent=text;onYes=fn;$('ask').showModal()}
+// 고른 날을 저장한다. none이면 불가능한 날이 없다고 저장한다.
+async function push(none){
+  if(busy)return;
+  busy=true;say('저장 중입니다.');draw();
+  try{take(await call('save',meet,pass,me,none?[]:next('off'),none?mine()?.[2]||[]:next('like')));want.clear();sel='';say('저장했습니다. 그대로 나가도 됩니다.')}
+  catch(e){say(`저장하지 못했습니다. ${why(e)}`,()=>push(none))}
+  busy=false;draw();
 }
 async function refresh(){
-  if(busySave||dirty)return;
+  if(busy)return;
   say('불러오는 중입니다.');
-  try{const r=await call('load',meet,pass,me);if(!busySave&&!dirty){take(r);say('')}}
+  try{const r=await call('load',meet,pass,me);if(!busy){take(r);say('')}}
   catch(e){say(`불러오지 못했습니다. ${why(e)}`,refresh)}
   draw();
 }
@@ -148,8 +180,7 @@ async function enter(){
       if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
     }else{
       take(r);meet=m;pass=p;$('pw').value='';view='pick';off=0;sel='';
-      const old=server.find(q=>q[0]===me);picks=old?[...old[1]]:null;
-      say(old?'전에 저장한 답을 불러왔습니다.':'');
+      say(mine()?'전에 저장한 답을 불러왔습니다.':'');
       last={meet,name:me};try{localStorage.setItem(KEY,JSON.stringify(last))}catch{}
     }
   }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
@@ -158,50 +189,69 @@ async function enter(){
 function draw(){
   const all=view==='all',[y,m]=ym();
   $('enter').hidden=view!=='enter';$('inside').hidden=view==='enter';$('pick').hidden=view!=='pick';$('all').hidden=!all;
-  $('guide').textContent=all?`${meet}: 날짜를 누르면 누가 안 되는지 보입니다`:view==='pick'?`${meet}: ${me}님, 안 되는 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
+  $('guide').textContent=all?`${meet}: 날짜를 누르면 가능한 사람과 불가능한 사람이 보입니다`:view==='pick'?`${meet}: ${me}님, 가능한 날과 불가능한 날을 고르세요`:'모임, 비밀번호, 이름을 적고 들어오세요';
   if(view==='enter')return;
   $('tpick').setAttribute('aria-pressed',!all);$('tall').setAttribute('aria-pressed',all);
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=M0+off>=11;
-  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone();
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all?top().days:[];
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
-    const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:who(k).length,mine=!all&&!!picks?.includes(k);
+    const k=iso(y,m,d),b=document.createElement('button'),w=(first+d-1)%7,c=k<today?0:who(k).length,l=k<today?0:fans(k).length,my=all?'':state(k),chg=!all&&want.has(k);
     b.type='button';b.dataset.k=k;b.disabled=k<today;b.append(d);
-    b.className=[w===0?'sun':w===6?'sat':'',mine||(all&&c&&c===P.length)?'off':c?'some':'',sel===k?'sel':''].join(' ');
-    b.setAttribute('aria-pressed',all?sel===k:mine);
-    b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${mine?', 나 안 됨':''}${c?`, 모두 ${c}명 안 됨`:''}`);
-    if(c){const e=document.createElement('small');e.textContent=`${c}명`;b.append(e)}
+    b.className=[w===0?'sun':w===6?'sat':'',my||(all&&c&&c===P.length?'off':T.includes(k)?'like':c?'some':''),chg?'want':'',sel===k?'sel':''].join(' ');
+    b.setAttribute('aria-pressed',sel===k);
+    b.setAttribute('aria-label',`${m+1}월 ${d}일 ${W[w]}요일${my?my==='off'?', 나 불가능':', 나 가능':''}${chg?', 저장 전':''}${c?`, 모두 ${c}명 불가능`:''}${l?`, ${l}명 가능`:''}`);
+    for(const s of chg?[my==='off'?'불가능':my?'가능':'해제']:[c&&`불가능 ${c}`,l&&`가능 ${l}`])if(s){const e=document.createElement('small');e.textContent=s;b.append(e)}
     cells.push(b);
   }
   $('days').replaceChildren(...cells);
   if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
-  const s=sel?who(sel):[],mineN=picks?.filter(k=>k>=today).length;
-  $('detail').textContent=sel?(s.length?`${short(sel)} 안 되는 사람: ${s.join(', ')}`:`${short(sel)} 안 되는 사람이 없습니다.`)
-    :all?(P.length?'날짜를 누르면 안 되는 사람이 나옵니다.':'아직 답한 사람이 없습니다.')
-    :!picks?'아직 답하지 않았습니다. 모두 되면 아래 버튼을 누르세요.':mineN?`내가 안 되는 날 ${mineN}일`:'안 되는 날이 없다고 답했습니다.';
-  $('del').disabled=!picks;
+  const s=sel?who(sel):[],g=sel?fans(sel):[],[mo,ml]=[1,2].map(i=>mine()?.[i].filter(k=>k>=today).length);
+  $('detail').textContent=sel?`${short(sel)}\n가능: ${g.join(', ')||'없음'}\n불가능: ${s.join(', ')||'없음'}`
+    :all?(P.length?'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.':'아직 답한 사람이 없습니다.')
+    :!mine()?'아직 답하지 않았습니다. 날짜를 누르면 아래에서 고를 수 있습니다.':`내가 불가능한 날 ${mo}일, 가능한 날 ${ml}일`;
+  $('del').disabled=busy||!mine();$('none').disabled=$('rename').disabled=busy;
+  for(const[id,v]of[['mkoff','off'],['mklike','like']]){$(id).disabled=busy||!sel;$(id).setAttribute('aria-pressed',!!sel&&state(sel)===v)}
+  $('done').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
   if(!all)return;
   const b=best();
-  $('best').textContent=!P.length?'답이 들어오면 나옵니다.':(b.min?`이 달에는 없습니다. ${b.min}명만 안 되는 날: `:'')+b.days.map(short).join(', ');
+  $('best').textContent=!P.length?'답이 들어오면 나옵니다.':(b.min?`이 달에는 없습니다. ${b.min}명만 불가능한 날: `:'')+b.days.map(short).join(', ');
+  $('top').textContent=topText()||'이 달에는 아직 고른 사람이 없습니다.';
   $('share').disabled=!P.length;$('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;
-  $('people').replaceChildren(...P.map(([a,d])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length;li.textContent=c?`${a}: 안 되는 날 ${c}일`:`${a}: 모두 됨`;return li}));
+  $('people').replaceChildren(...P.map(([a,d,e])=>{const li=document.createElement('li'),c=d.filter(k=>k>=today).length,h=e.filter(k=>k>=today).length;li.textContent=`${a}: ${c?`불가능한 날 ${c}일`:'불가능한 날 없음'}${h?`, 가능한 날 ${h}일`:''}`;return li}));
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
 }
 $('enter').onsubmit=e=>{e.preventDefault();if(!$('go').disabled)enter()};
 $('days').onclick=e=>{
   const k=e.target.closest('button')?.dataset.k;if(!k)return;
-  sel=k;
-  if(view==='pick'){picks=picks||[];picks=picks.includes(k)?picks.filter(x=>x!==k):[...picks,k];push()}
-  draw();
+  sel=k;draw();
 };
-$('none').onclick=()=>{picks=[];sel='';push();draw()};
-$('del').onclick=async()=>{
-  if(busySave)return;
-  busySave=true;$('del').disabled=true;say('삭제하는 중입니다.');
-  try{take(await call('remove',meet,pass,me));picks=null;sel='';dirty=false;say('내 답을 삭제했습니다.')}catch(e){say('삭제하지 못했습니다. 다시 눌러 주세요.')}
-  busySave=false;if(dirty&&picks)push();draw();
+// 같은 버튼을 다시 누르면 해제한다.
+const mark=v=>{
+  if(!sel||busy)return;
+  const to=state(sel)===v?'':v;
+  if(to===saved(sel))want.delete(sel);else want.set(sel,to);
+  say(want.size?'아직 저장하지 않았습니다. 다 고르면 선택 완료를 누르세요.':'');draw();
 };
-const leave=()=>{if(busySave||dirty)return;me='';pass='';members=[];server=[];picks=null;sel='';view='enter';draw();list()};
+$('mkoff').onclick=()=>mark('off');
+$('mklike').onclick=()=>mark('like');
+$('done').onclick=()=>{
+  const l=v=>[...want].filter(x=>x[1]===v).map(x=>x[0]).sort().map(short).join(', ');
+  ask('선택하시겠습니까?',[['like','가능'],['off','불가능'],['','선택 해제']].filter(x=>l(x[0])).map(x=>`${x[1]}: ${l(x[0])}`).join('\n'),()=>push());
+};
+$('none').onclick=()=>ask('불가능한 날이 없습니까?','불가능한 날이 없다고 저장합니다. 전에 저장한 불가능한 날과 아직 저장하지 않은 선택은 지워지고, 저장한 가능한 날은 그대로 둡니다.',()=>push(true));
+$('del').onclick=()=>ask('내 답을 삭제하시겠습니까?','저장한 답이 지워지고 아직 답하지 않은 사람으로 표시됩니다.',erase);
+$('yes').onclick=()=>{const fn=onYes;$('ask').close();fn?.()};
+$('no').onclick=()=>$('ask').close();
+async function erase(){
+  if(busy)return;
+  busy=true;say('삭제하는 중입니다.');draw();
+  try{take(await call('remove',meet,pass,me));want.clear();sel='';say('내 답을 삭제했습니다.')}
+  catch(e){say(`삭제하지 못했습니다. ${why(e)}`,erase)}
+  busy=false;draw();
+}
+const out=()=>{me='';pass='';members=[];server=[];want.clear();sel='';view='enter';draw();list()};
+const leave=()=>{if(busy)return;want.size?ask('저장하지 않고 나가시겠습니까?',`고른 날 ${want.size}일이 저장되지 않습니다.`,out):out()};
 $('rename').onclick=leave;
 $('tpick').onclick=()=>{view='pick';sel='';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
@@ -214,6 +264,7 @@ $('share').onclick=async()=>{
   try{await navigator.clipboard.writeText(t);say('정리 결과를 복사했습니다. 톡방에 붙여 넣으세요.')}
   catch{$('out').value=t;$('manual').hidden=false;$('out').focus();$('out').select()}
 };
+addEventListener('beforeunload',e=>{if(want.size)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='all')refresh()});
 try{last=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 $('name').value=last.name||'';
