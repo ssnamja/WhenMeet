@@ -60,6 +60,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .fixed{position:relative;white-space:pre-line;margin:4px 0 22px;padding:14px 18px;text-align:center;border:2px solid var(--ink);border-radius:20px}
 .fixed::before{content:"";position:absolute;top:-10px;left:25%;width:16px;height:16px;background:var(--bg);border:solid var(--ink);border-width:2px 0 0 2px;transform:rotate(45deg)}
 .fixed strong{display:block;font:400 clamp(26px,8vw,32px)/1.25 "Black Han Sans","Malgun Gothic",sans-serif;margin-bottom:4px}
+.fixed b{display:block;font-size:clamp(19px,5.4vw,22px);line-height:1.4;margin-top:6px}
 .days .fix .num{display:grid;place-items:center;width:44px;height:44px;margin:-6px -4px -5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M22.0 2.5L29.4 12.3L41.0 16.3L34.0 26.4L33.8 38.7L22.0 35.1L10.2 38.7L10.0 26.4L3.0 16.3L14.6 12.3z' fill='%23ffc62e' stroke='%23ffc62e' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;color:#2b1a00;font-size:17px;font-weight:700}
 .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .modes button{padding:8px 4px}
@@ -112,6 +113,114 @@ dialog button{flex:1}
 const $=i=>document.getElementById(i),W='일월화수목금토';
 const now=new Date(),pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+// 확정 멘트. 페이지를 열거나 새로고침 버튼을 누를 때마다 하나를 고르고, 바로 전에 나온 것은 피한다.
+const LINES=[
+'드디어 날 잡았다!',
+'다른 약속 절대 금지!',
+'땅땅땅! 무르기 없기!',
+'도망가기엔 이미 늦었어요!',
+'달력에 별 다섯 개 그려 두세요!',
+'이날은 제가 찜했습니다!',
+'이제 핑계 댈 시간도 없어요!',
+'몸만 오세요, 웃음은 준비됐어요!',
+'이 어려운 걸 우리가 해냅니다!',
+'언제 한번 보자, 그게 이날입니다!',
+'말로만 보자던 시절은 끝!',
+'알람 맞추고, 달력에 적고, 출발!',
+'설레서 잠 못 자기 없기!',
+'이날의 나는 이미 예약 완료!',
+'약속은 지키라고 있는 것!',
+'깜빡했다는 말은 안 통해요!',
+'늦잠은 전날까지만 허용!',
+'지각하면 다 같이 놀립니다!',
+'할 얘기 잔뜩 모아 오세요!',
+'근황 토크, 순서대로 갑니다!',
+'수다 보따리 꼭 챙겨 오세요!',
+'배꼽 단단히 붙이고 오세요!',
+'오랜만이라 어색하기 없기!',
+'첫마디는 "하나도 안 변했네!"',
+'단체 사진 표정 연습해 오세요!',
+'사진 찍을 때 눈 감기 없기!',
+'휴대폰 배터리는 꽉 채워 오세요!',
+'배는 비우고 마음은 채워서!',
+'전날 과식 금지, 당일 과식 환영!',
+'다이어트는 다음 날부터!',
+'이날 칼로리는 0입니다. 아마도요!',
+'메뉴 고민은 지금부터 시작!',
+'아무거나 금지, 메뉴는 구체적으로!',
+'맛집 검색 담당자를 찾습니다!',
+'디저트 배는 따로 비워 두세요!',
+'마지막 한 입은 가위바위보!',
+'고기는 타이밍, 모임은 이날!',
+'날짜 잡기가 제일 어려웠어요!',
+'이 날짜, 귀하게 얻었습니다!',
+'전 우주가 도와 잡은 날짜!',
+'일정 맞추기 대작전, 성공!',
+'미션 완료! 다음 미션은 출석!',
+'출석 체크는 웃는 얼굴로!',
+'결석 사유서는 받지 않습니다!',
+'무단결석 시 단톡방이 시끄러워요!',
+'단톡방 말고 진짜로 만나요!',
+'이모티콘 말고 실물로 봅시다!',
+'읽씹은 봐줘도 노쇼는 못 봐줘요!',
+'화면 속 우리, 드디어 현실로!',
+'로그아웃하고 만납시다!',
+'집에 있고 싶어도 일단 나오기!',
+'이불 밖은 안전합니다, 나오세요!',
+'소파와는 잠시 이별하세요!',
+'귀찮음은 집에 두고 오세요!',
+'막상 나오면 제일 신날 사람, 당신!',
+'비가 와도 눈이 와도 갑니다!',
+'날씨 요정님, 잘 부탁드려요!',
+'추우면 껴입고 더우면 벗고 오기!',
+'옷은 전날 골라 두기!',
+'꾸민 듯 안 꾸민 듯 오세요!',
+'드레스 코드는 밝은 얼굴!',
+'준비물은 튼튼한 두 다리!',
+'준비물: 나, 웃음, 식욕!',
+'빈손 환영, 빈속은 더 환영!',
+'집에 언제 가냐고 묻기 없기!',
+'막차 시간은 미리 알아 두세요!',
+'"나 먼저 갈게" 사용 금지!',
+'"거의 다 왔어"는 진짜일 때만!',
+'"지금 출발해"는 신발 신고 하기!',
+'5분만 더 자기, 이날은 금지!',
+'시간 약속까지 지키면 완벽!',
+'일찍 오는 사람이 자리 고르기!',
+'제일 늦게 오는 사람, 노래 한 곡!',
+'이 정도면 국가 공휴일 아닌가요?',
+'우리끼리 임시 공휴일 선포!',
+'올해의 명장면, 이날 찍습니다!',
+'전설은 이날 시작됩니다!',
+'역사는 이날을 기억할 거예요!',
+'개봉 박두! 주연은 우리 모두!',
+'본방 사수! 재방송은 없습니다!',
+'예고편은 끝, 이제 본편입니다!',
+'스포일러: 엄청 재밌을 예정!',
+'기대하세요, 기대 이상일 테니!',
+'심장아, 아직 뛰지 마!',
+'벌써 재밌는 건 기분 탓이 아니에요!',
+'이날까지 다들 건강하기!',
+'감기 걸리기 금지!',
+'컨디션 관리, 오늘부터 들어갑니다!',
+'체력 비축해 두세요!',
+'웃다가 볼 아플 준비 되셨나요?',
+'옛날얘기 백 번째여도 처음처럼!',
+'흑역사는 서로 지켜 주기!',
+'흑역사 새로 만들 준비 완료!',
+'추억 한 장 추가 예정!',
+'남는 건 사진과 우리뿐!',
+'보고 싶었다는 말은 만나서!',
+'바쁜 와중에 시간 낸 우리, 멋져요!',
+'이 조합, 다시 모이기 힘들어요!',
+'반가움은 아꼈다가 이날 쓰기!',
+'그날, 제일 크게 웃읍시다!'
+];
+let line='';
+const roll=()=>{let last=line;try{last=localStorage.getItem('line')||line}catch{}
+const rest=LINES.filter(x=>x!==last);line=rest[Math.floor(Math.random()*rest.length)];
+try{localStorage.setItem('line',line)}catch{}};
+roll();
 // 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 12개월을 보여 주고, 지난 날은 자동으로 막힌다.
 const START='2027-01-01',real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>START?real:START;
 // 달은 '연도*12+월(0부터)' 숫자로 다뤄 해를 넘겨도 이어지게 한다.
@@ -214,7 +323,7 @@ function draw(){
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=span()[0]+off>=span()[1];
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all&&!fixed?top().days:[];
   $('fixed').hidden=!fixed;$('topbox').hidden=!!fixed;$('tpick').disabled=!!fixed;
-  if(fixed){const s=document.createElement('strong');s.textContent=`드디어 날 잡았다!\n${short(fixed)}에 만나요!`;$('fixed').replaceChildren(s,`가능 ${fans(fixed).length}명, 불가능 ${who(fixed).length}명\n다른 약속 절대 금지!`)}
+  if(fixed){const s=document.createElement('strong');s.textContent=`${short(fixed)}에 만나요 🎉`;const q=document.createElement('b');q.textContent=line;$('fixed').replaceChildren(s,`가능 ${fans(fixed).length}명, 불가능 ${who(fixed).length}명`,q)}
   // 모임 현황은 모두의 답을, 내 날짜 고르기는 내가 고른 날만 보여 준다.
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
@@ -298,7 +407,7 @@ $('home').onclick=()=>leave(out);
 $('admin').onclick=()=>leave(()=>{want.clear();location.href='admin.html'});
 $('tpick').onclick=()=>{view='pick';sel='';mode='like';draw()};
 $('tall').onclick=()=>{view='all';sel='';draw();refresh()};
-$('reload').onclick=refresh;
+$('reload').onclick=()=>{roll();refresh()};
 $('retry').onclick=()=>again?.();
 $('prev').onclick=()=>{off--;sel='';draw()};
 $('next').onclick=()=>{off++;sel='';draw()};
