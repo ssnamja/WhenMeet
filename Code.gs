@@ -393,7 +393,7 @@ function overview_() {
     fixed: m.fixed,
     days: days_(m.list),
     people: m.list.map(p => ({
-      name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length, months: months_(p),
+      name: p.name, code: !!p.pw, time: p.time, can: p.can.length, off: p.off.length, months: months_(p), days: [p.can, p.off],
       locked: Number(fails[slot_(m.name, p.name)] || 0) >= MAX_FAIL,
     })),
   }));

@@ -45,9 +45,15 @@ dialog h2{margin:0 0 12px}
 dialog p{white-space:pre-line}
 dialog button{flex:1}
 #people{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
-#people li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}
+#people li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}
 #people small{display:block;color:var(--mute);font-size:14px}
+#people li>div{flex:1 1 0}
 #people button{flex:none}
+#people small button{display:inline;min-height:0;border:0;padding:8px 0;margin:-8px 0;font-weight:400}
+#people small button:disabled{opacity:1}
+#people small button[aria-expanded=true]{text-decoration:underline;text-underline-offset:3px}
+#people p{flex-basis:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:2px 0;margin:-4px 0 0;font-size:clamp(13px,3.8vw,15px);white-space:nowrap}
+@media(min-width:680px){#people p{grid-template-columns:repeat(10,1fr)}}
 .warn{color:var(--sun);font-size:14px}
 #aske{color:var(--sun);font-weight:600;margin:8px 0 0}
 #enter~#status{margin-bottom:12px}
@@ -59,6 +65,26 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mrow{margin-top:12px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 #mrow button{padding:8px 4px}
+.month{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.month strong{font:400 26px/1.1 "Black Han Sans","Malgun Gothic",sans-serif}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week span{text-align:center;font-size:14px;font-weight:600;padding:6px 0;border-bottom:2px solid var(--ink)}
+.days>*{min-height:62px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px}
+.days small{font-size:clamp(10px,3vw,13px);letter-spacing:-.05em;white-space:nowrap;line-height:1.2;font-weight:600}
+.sun{color:var(--sun)}.sat{color:var(--sat)}
+.days .some{background:var(--soft)}
+.days .can{background:var(--sky)}
+.days .both{background:linear-gradient(var(--sky) var(--can),var(--soft) var(--can))}
+.star{color:var(--star);font-size:14px;margin-left:1px}
+.days .num{white-space:nowrap}
+.t-like{color:var(--sat)}
+.t-off{color:var(--sun)}
+.days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
+.days .fix .num{display:grid;place-items:center;width:44px;height:44px;margin:-6px -4px -5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M22.0 2.5L29.4 12.3L41.0 16.3L34.0 26.4L33.8 38.7L22.0 35.1L10.2 38.7L10.0 26.4L3.0 16.3L14.6 12.3z' fill='%23ffc62e' stroke='%23ffc62e' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;color:#2b1a00;font-size:17px;font-weight:700}
+.days button:focus-visible{outline:3px solid var(--sat);outline-offset:-3px}
+#cal h2{margin-top:24px}
+#cal .days button{opacity:1}
+#detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #askd{min-width:0;appearance:none;-webkit-appearance:none}
 </style>
 </head>
@@ -72,6 +98,13 @@ dialog .top button{flex:none;width:44px;padding:0;border-color:transparent;font-
 <label for="meets">모임</label><select id="meets"></select>
 <p id="period"></p>
 <div class="acts" id="mrow"><button id="madd">새 모임</button><button id="mopen">모임 설정</button><button id="reload">새로고침</button></div>
+<section id="cal">
+<div id="topbox"><h2><span class="star" aria-hidden="true">★</span> 유력한 날</h2><p id="top"></p></div>
+<div class="month"><button id="prev" aria-label="이전 달">이전</button><strong id="mon" aria-live="polite"></strong><button id="next" aria-label="다음 달">다음</button></div>
+<div class="week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+<div class="days" id="days"></div>
+<p id="detail" aria-live="polite"></p>
+</section>
 <section id="roster">
 <h2 id="ptitle"></h2><ul id="people"></ul>
 <form id="add"><h2>명단 추가</h2><label for="lines">한 줄에 한 명씩, 이름과 번호 4자리를 띄어 적으세요</label><textarea id="lines" placeholder="홍길동 1234&#10;김철수 5678" autocomplete="off" spellcheck="false"></textarea>
@@ -110,7 +143,8 @@ async function run(act,arg,done){
     meetings=r.ok.meetings;
     // 시트의 줄 순서와 상관없이 이름을 가나다순으로 보여 준다.
     for(const m of meetings)m.people.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-    if(arg?.go)cur=arg.go;
+    if(arg?.go&&cur!==arg.go){cur=arg.go;clean()}
+    if(act==='setPeriod'||act==='fixDate'){shown=null;sel=''}
     if(!meet())cur=''; // 모임은 사용자가 직접 고른다. 지운 뒤에도 다른 모임으로 넘어가지 않는다.
     say(done||'');
   }catch(e){out=e.message||String(e);say(out)}
@@ -126,6 +160,59 @@ const answered=(m,p)=>m.range?inside(m,p).length>0:!!p.time;
 const total=(m,p)=>{const[c,o]=inside(m,p).reduce((s,k)=>[s[0]+p.months[k][0],s[1]+p.months[k][1]],[0,0]);return[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')};
 const picked=(m,p)=>m.range?total(m,p):byMonth(p);
 const byMonth=p=>Object.keys(p.months).sort().map(k=>{const[c,o]=p.months[k];return`${yr(k)}${Number(k.slice(5))}월 ${[c&&`가능 ${c}일`,o&&`불가능 ${o}일`].filter(Boolean).join(', ')}`}).join(' / ')||'고른 날 없음';
+// 달력. 참여자 화면의 모임 현황과 같은 색과 표시를 쓴다. shown: 보고 있는 달(숫자), sel: 누른 날짜
+let shown=null,sel='';
+const clean=()=>{peek=sel='';shown=null};
+const now=()=>{const n=new Date(),k=[n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-');return k>START?k:START+'-01'};
+const plain=k=>day(k).replace(/^.*년 /,'');
+// 유력한 날: 가능한 사람이 가장 많은 날(두 명 이상). 같으면 불가능한 사람이 적은 날. 기간이 있으면 기간 전체, 없으면 보고 있는 달에서 찾는다.
+function tops(m){
+  const L=Object.keys(m.days).filter(k=>k>=now()&&(m.range?k.slice(0,7)>=m.range[0]&&k.slice(0,7)<=m.range[1]:k.slice(0,7)===key(shown))),n=Math.max(0,...L.map(k=>m.days[k][0]));
+  if(n<2)return{n:0,days:[]};
+  const a=L.filter(k=>m.days[k][0]===n),c=Math.min(...a.map(k=>m.days[k][1]));
+  return{n,c,days:a.filter(k=>m.days[k][1]===c).sort()};
+}
+function calendar(m){
+  // 넘겨 볼 수 있는 달: 후보 기간, 없으면 이번 달부터 12개월(확정한 달이 더 이르면 거기부터). 처음에는 확정한 달이나 가장 유력한 날이 있는 달을 연다.
+  const lo=m.range?num(m.range[0]):Math.min(M0,m.fixed?num(m.fixed):M0),hi=m.range?num(m.range[1]):M0+11,k0=m.fixed||best(m);
+  shown=Math.max(lo,Math.min(hi,shown??(k0?num(k0):M0)));
+  const ks=key(shown),[y,mo]=ks.split('-').map(Number),first=new Date(y,mo-1,1).getDay(),T=m.fixed?{n:0,days:[]}:tops(m),had=document.activeElement?.dataset?.k;
+  $('mon').textContent=`${y}년 ${mo}월`;$('prev').disabled=busy||shown<=lo;$('next').disabled=busy||shown>=hi;
+  $('topbox').hidden=!!m.fixed;
+  $('top').textContent=T.n?`${T.days.map(plain).join(', ')} (${T.n}명 가능${T.c?`, ${T.c}명 불가능`:''})`:`${m.range?'이 기간':'이 달'}에는 두 명 이상 가능하다고 한 날이 아직 없습니다.`;
+  const cells=Array.from({length:first},()=>el('span'));
+  for(let d=1;d<=new Date(y,mo,0).getDate();d++){
+    const k=`${ks}-${String(d).padStart(2,'0')}`,[c,o]=m.days[k]||[0,0],w=(first+d-1)%7,star=T.days.includes(k),fix=k===m.fixed,b=el('button'),n=el('span',String(d),'num'),t=el('span','','tags');
+    if(star)n.append(el('span','★','star'));
+    if(c)t.append(el('small',`가능 ${c}`,'t-like'));if(o)t.append(el('small',`불가능 ${o}`,'t-off'));
+    b.type='button';b.dataset.k=k;b.disabled=busy;b.append(n);if(c||o)b.append(t);
+    b.className=[w===0?'sun':w===6?'sat':'',c&&o?'both':c?'can':o?'some':'',sel===k?'sel':'',fix?'fix':''].join(' ');
+    if(c&&o)b.style.setProperty('--can',`${Math.round(c/(c+o)*100)}%`);
+    b.setAttribute('aria-pressed',sel===k);b.setAttribute('aria-label',`${mo}월 ${d}일 ${'일월화수목금토'[w]}요일${c?`, ${c}명 가능`:''}${o?`, ${o}명 불가능`:''}${star?', 유력한 날':''}${fix?', 확정한 날':''}`);
+    b.onclick=()=>{sel=sel===k?'':k;draw()};cells.push(b);
+  }
+  $('days').replaceChildren(...cells);if(had)$('days').querySelector(`[data-k="${had}"]`)?.focus();
+  const who=i=>m.people.filter(p=>p.days?.[i].includes(sel)).map(p=>p.name).join(', ')||'없음';
+  $('detail').textContent=sel?`${plain(sel)}${T.days.includes(sel)?' ★ 유력한 날':''}\n가능: ${who(0)}\n불가능: ${who(1)}`:'날짜를 누르면 가능한 사람과 불가능한 사람이 나옵니다.';
+}
+$('prev').onclick=()=>{shown--;sel='';draw()};
+$('next').onclick=()=>{shown++;sel='';draw()};
+// 명단에서 날짜를 펼친 곳: '이름|0(가능) 또는 1(불가능)|달'
+let peek='';
+// picked()와 같은 글을 만들되, 일수를 누르면 고른 날짜가 아래에 펼쳐진다. 화면에 넣을 줄과 펼친 날짜를 돌려준다.
+function tapped(m,p){
+  const line=el('small');let open=null;
+  const put=(k,ok)=>{let n=0;['가능','불가능'].forEach((t,i)=>{
+    const L=p.days[i].filter(ok).sort();if(!L.length)return;
+    const id=[p.name,i,k].join('|'),b=el('button',`${t} ${L.length}일`);if(n++)line.append(', ');
+    b.type='button';b.dataset.p=id;b.setAttribute('aria-expanded',peek===id);b.setAttribute('aria-label',`${p.name} ${t} ${L.length}일, 날짜 보기`);
+    b.onclick=()=>{peek=peek===id?'':id;draw();[...$('people').querySelectorAll('small button')].find(x=>x.dataset.p===id)?.focus()};
+    line.append(b);if(peek===id){open=el('p');open.append(...L.map(d=>el('span',plain(d))))}
+  })};
+  if(m.range)put('',d=>d.slice(0,7)>=m.range[0]&&d.slice(0,7)<=m.range[1]);
+  else Object.keys(p.months).sort().forEach((k,i)=>{line.append(`${i?' / ':''}${yr(k)}${Number(k.slice(5))}월 `);put(k,d=>d.slice(0,7)===k)});
+  return[line,open];
+}
 function draw(){
   const m=meet();
   $('go').disabled=busy;
@@ -136,19 +223,20 @@ function draw(){
     const o=document.createElement('optgroup');o.label=t;o.append(...L.map(x=>new Option(x.name,x.name)));return[o];
   }));
   $('meets').value=cur;
-  $('mopen').hidden=$('period').hidden=$('roster').hidden=!m;
+  $('mopen').hidden=$('period').hidden=$('cal').hidden=$('roster').hidden=!m;
   if(!m)return;
   $('mhide').textContent=m.hidden||m.past?'목록에 다시 보이기':'목록에서 숨기기';
   $('period').textContent=`후보 기간: ${m.range?months(m.range):'정하지 않음 (1년 전체)'}${m.fixed?`\n확정: ${day(m.fixed)}`:''}${m.hidden?'\n참여자 목록에서 숨긴 모임입니다.':m.past?'\n확정한 날이 지나 참여자 목록에서 자동으로 숨겼습니다.':''}`;$('mfix').textContent=m.fixed?'확정 취소':'날짜 확정';
+  calendar(m);
   $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>answered(m,p)).length}명`;
   $('people').replaceChildren(...m.people.map(p=>{
     const li=el('li'),b=el('button','관리'),d=el('div'),n=el('strong',p.name);
     if(!p.code)n.append(' ',el('span','번호 없음','warn'));
     if(p.locked)n.append(' ',el('span','잠김','warn'));
-    d.append(n,el('small',answered(m,p)?picked(m,p):'아직 답하지 않음'));
+    const[t,o]=answered(m,p)&&p.days&&(m.range||Object.keys(p.months).length)?tapped(m,p):[el('small',answered(m,p)?picked(m,p):'아직 답하지 않음')];d.append(n,t);
     if(answered(m,p))d.append(el('small',`${p.time.slice(0,16)} 저장`));
     b.setAttribute('aria-label',`${p.name} 관리`);b.disabled=busy;b.onclick=()=>open(p.name);
-    li.append(d,b);return li;
+    li.append(d,b);if(o)li.append(o);return li;
   }));
 }
 // 확인하거나 한 줄을 입력받는다. fn이 글자를 돌려주면 창을 닫지 않고 그 이유를 보여 준다.
@@ -185,7 +273,7 @@ $('enter').onsubmit=async e=>{
 };
 // 비밀번호와 명단을 지우고 날짜 고르기 입장 화면으로 간다.
 $('home').onclick=()=>{if(busy)return;pass=cur='';meetings=[];$('lines').value='';$('people').replaceChildren();$('enter').hidden=false;$('inside').hidden=true;$('guide').textContent='관리자 비밀번호를 적으세요';say('');location.href='./'};
-$('meets').onchange=e=>{cur=e.target.value;$('lines').value='';say('');draw()};
+$('meets').onchange=e=>{cur=e.target.value;clean();$('lines').value='';say('');draw()};
 // 모임 설정 창. 안의 버튼을 누르면 이 창을 먼저 닫고 확인 창을 연다.
 $('mopen').onclick=()=>{const m=meet();$('msett').textContent=m.name;$('msetp').textContent=`${$('period').textContent}\n참여자 화면: ${m.hidden||m.past?'숨김':'보임'}`;$('mset').showModal()};
 $('mclose').onclick=()=>$('mset').close();
@@ -203,7 +291,7 @@ const best=m=>{
 $('mfix').onclick=()=>{
   const m=meet(),[a,b]=m.range||[key(M0),key(M0+11)],[y,n]=b.split('-').map(Number);
   if(m.fixed)return ask({title:'확정을 취소하시겠습니까?',text:`${day(m.fixed)} 확정을 취소하면 참여자가 다시 답을 바꿀 수 있습니다.`},()=>run('fixDate',{meeting:m.name,date:''},'확정을 취소했습니다.'));
-  ask({title:'날짜 확정',text:'참여자 화면 맨 위에 확정한 날짜가 나옵니다. 확정한 뒤에는 참여자가 답을 바꿀 수 없고, 그날이 지나면 참여자 목록에서 자동으로 숨겨집니다.',date:{value:best(m),min:`${a}-01`,max:`${b}-${new Date(y,n,0).getDate()}`},yes:'확정',no:'취소'},(_,r,d)=>d?run('fixDate',{meeting:m.name,date:d},`${day(d)}로 확정했습니다.`):'날짜를 고르세요.');
+  ask({title:'날짜 확정',text:'참여자 화면 맨 위에 확정한 날짜가 나옵니다. 확정한 뒤에는 참여자가 답을 바꿀 수 없고, 그날이 지나면 참여자 목록에서 자동으로 숨겨집니다.',date:{value:sel&&sel>=`${a}-01`?sel:best(m),min:`${a}-01`,max:`${b}-${new Date(y,n,0).getDate()}`},yes:'확정',no:'취소'},(_,r,d)=>d?run('fixDate',{meeting:m.name,date:d},`${day(d)}로 확정했습니다.`):'날짜를 고르세요.');
 };
 // 지금 기간 바로 뒤의 같은 길이를 먼저 골라 둔다. 이미 지난 달이면 비워 둔다.
 const after=r=>{if(!r)return null;const[a,b]=r.map(num);return b+1<M0?null:[key(b+1),key(b+b-a+1)]};
