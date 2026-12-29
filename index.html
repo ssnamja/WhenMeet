@@ -85,14 +85,11 @@ dialog p{white-space:pre-line}
 dialog button{flex:1}
 #pnote{color:var(--mute);margin:0 0 4px}
 #people{list-style:none;margin:0;padding:0}
-#people li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border-bottom:1px solid var(--line);padding:6px 0;min-height:56px}
-#people strong{flex:1 1 90px}
-#people button{padding:8px 12px;border-color:currentColor;white-space:nowrap}
-#people button[aria-expanded=true]{color:#fff;border-color:transparent}
-#people .t-like[aria-expanded=true]{background:var(--like)}
-#people .t-off[aria-expanded=true]{background:var(--red)}
-#people p{flex-basis:100%;margin:0 0 6px}
-#people .no{color:var(--mute)}
+#people li{border-bottom:1px solid var(--line)}
+#people li>span{display:inline-block;padding:8px 0}
+#people button{border:0;min-height:0;padding:8px 2px;font-weight:400;text-decoration:underline dotted;text-underline-offset:4px}
+#people button[aria-expanded=true]{font-weight:700;text-decoration-style:solid}
+#people p{margin:0;padding:0 0 10px 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -399,17 +396,17 @@ function draw(){
   $('done').disabled=$('reset').disabled=busy||!want.size;$('done').textContent=want.size?`선택 완료 (${want.size}일)`:'선택 완료';
   if(!all)return;
   $('top').textContent=topText()||(S.size?`${range?'이 기간':'이 달'}에는 두 명 이상 가능하다고 한 날이 아직 없습니다.`:'후보 기간이 지났습니다.');
-  $('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;$('pnote').hidden=!P.length;$('pnote').textContent=`${range?'':`${m+1}월에 고른 날입니다. `}가능이나 불가능을 누르면 날짜가 나옵니다.`;
+  $('ptitle').textContent=`답한 사람 ${members.length}명 중 ${P.length}명`;$('pnote').hidden=!P.length;$('pnote').textContent='가능이나 불가능을 누르면 날짜가 나옵니다.';
   $('people').replaceChildren(...P.map(([a,d,e])=>{
     // 가능, 불가능을 누르면 그 사람이 고른 날짜를 아래에 펼친다. 다시 누르면 접는다.
-    const li=document.createElement('li'),nm=document.createElement('strong');nm.textContent=a;li.append(nm);let days=null;
+    const li=document.createElement('li'),nm=document.createElement('span');nm.textContent=`${a}:${range?'':` ${m+1}월`}\u00a0`;li.append(nm);let days=null;
     for(const[v,t,L]of[['like','가능',e],['off','불가능',d]]){
       const on=L.filter(k=>S.has(k)).sort();if(!on.length)continue;
       const b=document.createElement('button'),id=`${v}|${a}`;b.type='button';b.className='t-'+v;b.dataset.p=id;b.textContent=`${t} ${on.length}일`;
-      b.setAttribute('aria-label',`${a} ${t} ${on.length}일, 날짜 보기`);b.setAttribute('aria-expanded',peek===id);b.onclick=()=>{peek=peek===id?'':id;draw()};li.append(b);
-      if(peek===id){days=document.createElement('p');days.textContent=`${t}: ${on.map(short).join(', ')}`}
+      b.setAttribute('aria-label',`${a} ${t} ${on.length}일, 날짜 보기`);b.setAttribute('aria-expanded',peek===id);b.onclick=()=>{peek=peek===id?'':id;draw()};if(li.childElementCount>1)li.append(', ');li.append(b);
+      if(peek===id){days=document.createElement('p');days.textContent=on.map(short).join(', ')}
     }
-    if(li.childElementCount===1){const x=document.createElement('span');x.className='no';x.textContent=range?'고른 날 없음':`${m+1}월에 고른 날 없음`;li.append(x)}
+    if(li.childElementCount===1){const x=document.createElement('span');x.textContent='고른 날 없음';li.append(x)}
     if(days)li.append(days);return li}));
   if(hadP)[...$('people').querySelectorAll('button')].find(b=>b.dataset.p===hadP)?.focus();
   $('wait').textContent=waiting().join(', ')||'모두 답했습니다.';
