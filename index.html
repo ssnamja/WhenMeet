@@ -89,7 +89,8 @@ dialog button{flex:1}
 #people li>span{display:inline-block;padding:8px 0}
 #people button{border:0;min-height:0;padding:8px 2px;font-weight:400;text-decoration:underline dotted;text-underline-offset:4px}
 #people button[aria-expanded=true]{font-weight:700;text-decoration-style:solid}
-#people p{margin:0;padding:0 0 10px 12px;font-size:15px}
+#people p{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 0;margin:0;padding:0 0 10px;font-size:clamp(13px,3.8vw,15px);white-space:nowrap}
+@media(min-width:680px){#people p{grid-template-columns:repeat(10,1fr)}}
 </style>
 </head>
 <body>
@@ -404,7 +405,7 @@ function draw(){
       const on=L.filter(k=>S.has(k)).sort();if(!on.length)continue;
       const b=document.createElement('button'),id=`${v}|${a}`;b.type='button';b.className='t-'+v;b.dataset.p=id;b.textContent=`${t} ${on.length}일`;
       b.setAttribute('aria-label',`${a} ${t} ${on.length}일, 날짜 보기`);b.setAttribute('aria-expanded',peek===id);b.onclick=()=>{peek=peek===id?'':id;draw()};if(li.childElementCount>1)li.append(', ');li.append(b);
-      if(peek===id){days=document.createElement('p');days.textContent=on.map(short).join(', ')}
+      if(peek===id){days=document.createElement('p');days.append(...on.map(k=>{const x=document.createElement('span');x.textContent=short(k);return x}))}
     }
     if(li.childElementCount===1){const x=document.createElement('span');x.textContent='고른 날 없음';li.append(x)}
     if(days)li.append(days);return li}));
