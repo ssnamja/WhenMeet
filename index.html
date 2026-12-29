@@ -47,7 +47,13 @@ button:disabled{opacity:.35;cursor:default}
 .days .sel{box-shadow:inset 0 0 0 3px var(--ink)}
 #detail{white-space:pre-line;border-bottom:2px solid var(--ink);padding:12px 0;min-height:52px;margin:0}
 #status{font-weight:600;margin:12px 0 0;min-height:25px}
-select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px;margin-bottom:16px;text-overflow:ellipsis}
+.find{position:relative;margin-bottom:16px}
+#meets{padding-right:40px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23857672' stroke-width='2'/%3E%3C/svg%3E") right 14px center/12px no-repeat var(--bg)}
+#mlist{position:absolute;z-index:2;top:calc(100% + 4px);left:0;right:0;max-height:min(264px,45vh);overflow:auto;margin:0;padding:0;list-style:none;background:var(--bg);border:1px solid var(--mute);border-radius:6px}
+#mlist li{padding:10px 12px;min-height:44px;cursor:pointer}
+#mlist li+li{border-top:1px solid var(--line)}
+#mlist li[aria-selected=true]{background:var(--sky)}
+#mlist .none{color:var(--mute);cursor:default}
 .days .m-off{--mine:var(--red)}
 .days .m-like{--mine:var(--like)}
 .days .mix{box-shadow:inset 0 0 0 3px var(--mine)}
@@ -84,7 +90,7 @@ dialog button{flex:1}
 <body>
 <header><div><div class="bar"><h1>우리 언제 만날까?</h1><div class="nav"><button id="home" hidden>처음으로</button><button id="admin">관리자</button></div></div><p id="guide">모임을 고르고 이름과 휴대폰 뒷자리를 적으세요</p><svg class="pals" viewBox="0 0 360 86" aria-hidden="true"><path d="M0 1Q180 31 360 1" stroke="#7d93b5" stroke-width="1.2" fill="none"/><circle cx="8.0" cy="7.0" r="3.2" fill="#ffd76a"/><circle cx="51.0" cy="13.1" r="3.2" fill="#ffb08f"/><circle cx="94.0" cy="17.5" r="3.2" fill="#fff1c9"/><circle cx="137.0" cy="20.1" r="3.2" fill="#ffd76a"/><circle cx="180.0" cy="21.0" r="3.2" fill="#ffb08f"/><circle cx="223.0" cy="20.1" r="3.2" fill="#fff1c9"/><circle cx="266.0" cy="17.5" r="3.2" fill="#ffd76a"/><circle cx="309.0" cy="13.1" r="3.2" fill="#ffb08f"/><circle cx="352.0" cy="7.0" r="3.2" fill="#fff1c9"/><path d="M17 86V84a17 14 0 0 1 34 0V86z" fill="#ff8f70"/><circle cx="34" cy="60" r="12" fill="#ffd9bd"/><path d="M21.5 60a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#3a2520"/><path d="M30 65q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="29.5" cy="61" r="1.3" fill="#3a2520"/><circle cx="38.5" cy="61" r="1.3" fill="#3a2520"/><path d="M105 70L116 50" stroke="#ffc65c" stroke-width="7" stroke-linecap="round"/><circle cx="117" cy="47" r="4" fill="#f2c19c"/><path d="M75 86V76a17 14 0 0 1 34 0V86z" fill="#ffc65c"/><circle cx="92" cy="52" r="12" fill="#f2c19c"/><path d="M79.5 52a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#241a18"/><path d="M88 57q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="87.5" cy="53" r="1.3" fill="#3a2520"/><circle cx="96.5" cy="53" r="1.3" fill="#3a2520"/><path d="M133 86V86a17 14 0 0 1 34 0V86z" fill="#7fc8a9"/><circle cx="150" cy="62" r="12" fill="#ffdcc4"/><path d="M137.5 62a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#6b3f2a"/><path d="M146 67q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="145.5" cy="63" r="1.3" fill="#3a2520"/><circle cx="154.5" cy="63" r="1.3" fill="#3a2520"/><path d="M223 72L234 52" stroke="#f3a6c0" stroke-width="7" stroke-linecap="round"/><circle cx="235" cy="49" r="4" fill="#f6cba8"/><path d="M193 86V78a17 14 0 0 1 34 0V86z" fill="#f3a6c0"/><circle cx="210" cy="54" r="12" fill="#f6cba8"/><path d="M197.5 54a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#241a18"/><path d="M206 59q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="205.5" cy="55" r="1.3" fill="#3a2520"/><circle cx="214.5" cy="55" r="1.3" fill="#3a2520"/><path d="M251 86V83a17 14 0 0 1 34 0V86z" fill="#8db6ff"/><circle cx="268" cy="59" r="12" fill="#ffd9bd"/><path d="M255.5 59a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#4a2c20"/><path d="M264 64q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="263.5" cy="60" r="1.3" fill="#3a2520"/><circle cx="272.5" cy="60" r="1.3" fill="#3a2520"/><path d="M339 71L350 51" stroke="#ffe3b0" stroke-width="7" stroke-linecap="round"/><circle cx="351" cy="48" r="4" fill="#eebb95"/><path d="M309 86V77a17 14 0 0 1 34 0V86z" fill="#ffe3b0"/><circle cx="326" cy="53" r="12" fill="#eebb95"/><path d="M313.5 53a12.5 12.5 0 0 1 25 0q-7-6-12-6t-13 6z" fill="#3a2520"/><path d="M322 58q4 4 8 0" stroke="#5a2c22" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="321.5" cy="54" r="1.3" fill="#3a2520"/><circle cx="330.5" cy="54" r="1.3" fill="#3a2520"/></svg></div></header>
 <main>
-<form id="enter"><label for="meets">모임</label><select id="meets" disabled><option value="">모임을 고르세요</option></select>
+<form id="enter"><label for="meets">모임</label><div class="find"><input id="meets" disabled role="combobox" aria-expanded="false" aria-controls="mlist" aria-autocomplete="list" autocomplete="off" maxlength="50" placeholder="모임 이름을 적거나 고르세요"><ul id="mlist" role="listbox" aria-label="모임 목록" hidden></ul></div>
 <label for="name">이름</label><input id="name" maxlength="20" autocomplete="off" placeholder="모임 명단에 있는 이름">
 <label for="pw" style="margin-top:16px">비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="new-password" placeholder="본인 휴대폰 뒷자리 4자리">
 <div class="row"><button class="main" id="go">들어가기</button></div></form>
@@ -240,7 +246,7 @@ const remote=async(fn,args)=>{const r=await(await fetch(API,{method:'POST',body:
 const call=(fn,...a)=>typeof google==='undefined'||!google.script?remote(fn,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 const why=e=>`이유: ${e?.message||e}`;
 // 명단 확인을 통과한 응답만 받아들인다. 이름은 시트의 줄 순서와 상관없이 가나다순으로 둔다.
-const STOP={fixed:'날짜가 확정되어 답을 바꿀 수 없습니다. 모임 현황에서 확정된 날짜를 확인하세요.',denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다. 본인 휴대폰 뒷자리 4자리를 적으세요.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'아직 비밀번호가 등록되지 않은 이름입니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어진 모임입니다. 새로고침한 뒤 다시 고르세요.'};
+const STOP={fixed:'날짜가 확정되어 답을 바꿀 수 없습니다. 모임 현황에서 확정된 날짜를 확인하세요.',denied:'명단에 없는 이름입니다. 이름을 확인하세요.',wrongPw:'비밀번호가 맞지 않습니다. 본인 휴대폰 뒷자리 4자리를 적으세요.',locked:'비밀번호를 여러 번 틀려 잠겼습니다. 10분 뒤에 다시 하세요.',noPw:'아직 비밀번호가 등록되지 않은 이름입니다. 모임을 만든 사람에게 알려 주세요.',noMeet:'없어졌거나 날짜가 지난 모임입니다. 새로고침한 뒤 다시 고르세요.'};
 const take=r=>{if(r.stop)throw Error(STOP[r.stop]);me=r.me;range=r.range||null;fixed=r.fixed||null;if(fixed)want.clear();members=r.members.sort((a,b)=>a.localeCompare(b,'ko'));server=r.people.map(p=>[p[0],p[1],p[2]||[]]).sort((a,b)=>a[0].localeCompare(b[0],'ko'));for(const[k,v]of want)if(v===saved(k)||!within(k))want.delete(k)};
 // 시트에 저장된 내 답 [이름, 불가능한 날, 가능한 날]. 아직 답하지 않았으면 undefined.
 const mine=()=>server.find(p=>p[0]===me);
@@ -290,18 +296,45 @@ async function refresh(){
 }
 // 입장 칸은 늘 빈 상태로 시작한다. 브라우저에는 마지막 확정 멘트만 저장한다.
 const blank=()=>{for(const i of['meets','pw','name'])$(i).value=''};
+// 모임 찾기: 적은 글자가 들어간 모임만 보여 준다. 띄어쓰기와 대소문자는 무시한다.
+let names=[],at=-1;
+const flat=t=>t.normalize('NFC').replace(/\s+/g,'').toLowerCase(),found=()=>names.filter(n=>flat(n).includes(flat($('meets').value)));
+// 적은 이름과 같은 모임, 없으면 하나만 남은 모임
+const chosen=()=>{const v=flat($('meets').value),f=found();return v?names.find(n=>flat(n)===v)||(f.length===1?f[0]:''):''};
+const shut=()=>{at=-1;$('mlist').hidden=true;$('meets').setAttribute('aria-expanded','false');$('meets').removeAttribute('aria-activedescendant')};
+const choose=n=>{$('meets').value=n;shut();say('');$('name').focus()};
+function show(all){
+  const f=all?names:found();
+  $('mlist').replaceChildren(...(f.length?f:['']).map((n,i)=>{const li=document.createElement('li');
+    if(!n){li.className='none';li.textContent='찾는 모임이 없습니다';return li}
+    li.id='m'+i;li.setAttribute('role','option');li.setAttribute('aria-selected',i===at);li.textContent=n;li.onclick=()=>choose(n);return li}));
+  $('mlist').hidden=false;$('meets').setAttribute('aria-expanded','true');
+  const on=$('m'+at);if(on){$('meets').setAttribute('aria-activedescendant',on.id);on.scrollIntoView({block:'nearest'})}else $('meets').removeAttribute('aria-activedescendant');
+}
+// 이미 고른 뒤 다시 누르면 전체 목록을 보여 준다.
+$('meets').onclick=$('meets').onfocus=()=>{if($('mlist').hidden)show(names.includes($('meets').value))};
+$('meets').oninput=()=>{at=-1;show()};
+$('meets').onblur=shut;
+$('mlist').onmousedown=e=>e.preventDefault();
+$('meets').onkeydown=e=>{
+  if(e.isComposing)return;
+  const L=[...$('mlist').querySelectorAll('[role=option]')],open=!$('mlist').hidden;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open)return show(names.includes($('meets').value));if(L.length){const all=L.length===names.length;at=(at+(e.key==='ArrowDown'?1:at<0?0:-1)+L.length)%L.length;show(all)}}
+  else if(e.key==='Enter'&&open){e.preventDefault();const n=L[at]?.textContent||chosen();if(n)choose(n)}
+  else if(e.key==='Escape'&&open){e.preventDefault();shut()}
+};
 async function list(){
   $('go').disabled=$('meets').disabled=true;say('모임을 불러오는 중입니다.');
   try{
     const L=await call('meetings');
-    $('meets').replaceChildren(new Option('모임을 고르세요',''),...L.map(n=>new Option(n,n)));
+    names=L;
     $('meets').disabled=!L.length;
     $('go').disabled=!L.length;say(L.length?'':'아직 만든 모임이 없습니다.',L.length?null:list);
   }catch(e){say(`모임을 불러오지 못했습니다. ${why(e)}`,list)}
 }
 async function enter(){
-  const m=$('meets').value,p=$('pw').value.trim(),n=$('name').value.trim();
-  for(const[v,id,t]of[[m,'meets','모임을 골라 주세요.'],[n,'name','이름을 적어 주세요.'],[p,'pw','본인 휴대폰 뒷자리 4자리를 적어 주세요.']])if(!v){say(t);$(id).focus();return}
+  const m=chosen(),p=$('pw').value.trim(),n=$('name').value.trim();
+  for(const[v,id,t]of[[m,'meets',$('meets').value.trim()?'목록에서 모임을 골라 주세요.':'모임을 골라 주세요.'],[n,'name','이름을 적어 주세요.'],[p,'pw','본인 휴대폰 뒷자리 4자리를 적어 주세요.']])if(!v){say(t);$(id).focus();return}
   $('go').disabled=true;say('확인하는 중입니다.');
   try{
     const r=await call('load',m,p,n);

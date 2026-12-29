@@ -28,7 +28,7 @@ function doPost(e) {
 
 // 첫 화면에 보여 줄 모임 이름. 참여자 명단은 보내지 않는다.
 function meetings() {
-  return SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isMeet_).map(sh => sh.getName());
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(sh => isMeet_(sh) && !past_(sh)).map(sh => sh.getName());
 }
 
 // 아래 세 함수는 부를 때마다 비밀번호와 명단을 모두 확인한다. 들어올 수 없으면 {stop: 이유}만 돌려준다.
@@ -91,6 +91,14 @@ function fixed_(sh) {
   return PropertiesService.getScriptProperties().getProperty('fixed:' + sh.getSheetId()) || null;
 }
 
+// 확정한 날짜가 지났으면(다음 날 0시부터, 한국 시각) 참여자에게 숨긴다. 시트의 탭은 그대로 두고 관리자 페이지에서만 보인다.
+// 관리자가 다시 보이게 하면 그 확정일을 show에 적어 두고, 그 날짜에는 자동으로 숨기지 않는다.
+function past_(sh) {
+  const day = fixed_(sh);
+  return !!day && day < Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')
+    && PropertiesService.getScriptProperties().getProperty('show:' + sh.getSheetId()) !== day;
+}
+
 // 화면에 필요한 값: 내 이름, 후보 기간, 확정한 날짜, 명단, 답한 사람들의 답 [[이름, [불가능한 날, ...], [가능한 날, ...]], ...]. 비밀번호는 보내지 않는다.
 function state_(who) {
   return {
@@ -104,7 +112,7 @@ function state_(who) {
 
 function member_(meeting, pw, name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(String(meeting || ''));
-  if (!sh || !isMeet_(sh)) return { stop: 'noMeet' };
+  if (!sh || !isMeet_(sh) || past_(sh)) return { stop: 'noMeet' };
   const list = list_(sh);
   const key = key_(name);
   const me = key && list.find(p => key_(p.name) === key);
@@ -297,8 +305,12 @@ function adminActs_() {
     },
     hideMeeting: a => {
       const sh = roster(a);
-      if (!a.hidden) return sh.showSheet();
+      if (!a.hidden) {
+        if (past_(sh)) put('show', sh, fixed_(sh));
+        return sh.showSheet();
+      }
       if (ss.getSheets().filter(s => !s.isSheetHidden()).length < 2) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 숨길 수 없습니다.');
+      put('show', sh, null);
       sh.hideSheet();
     },
     // 탭을 통째로 지운다. 모임 이름을 똑같이 적어 보내야 한다.
@@ -308,6 +320,7 @@ function adminActs_() {
       if (!ss.getSheets().some(s => s.getName() !== sh.getName() && !s.isSheetHidden())) throw new Error('시트에 보이는 탭이 하나는 있어야 해서 지울 수 없습니다.');
       setRange(sh, null);
       put('fixed', sh, null);
+      put('show', sh, null);
       ss.deleteSheet(sh);
     },
     // people: [[이름, 번호], ...]. 하나라도 잘못되면 아무도 추가하지 않는다.
@@ -369,12 +382,13 @@ function days_(list) {
 
 function overview_() {
   const all = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(isRoster_)
-    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), range: range_(sh), fixed: fixed_(sh), list: list_(sh) }));
+    .map(sh => ({ name: sh.getName(), hidden: sh.isSheetHidden(), past: past_(sh), range: range_(sh), fixed: fixed_(sh), list: list_(sh) }));
   const slots = [].concat.apply([], all.map(m => m.list.map(p => slot_(m.name, p.name))));
   const fails = slots.length ? CacheService.getScriptCache().getAll(slots) : {};
   return all.map(m => ({
     name: m.name,
     hidden: m.hidden,
+    past: m.past,
     range: m.range,
     fixed: m.fixed,
     days: days_(m.list),

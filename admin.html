@@ -131,12 +131,15 @@ function draw(){
   $('go').disabled=busy;
   for(const b of document.querySelectorAll('#inside button,#inside select,#yes,#no,#one button,#mset button'))b.disabled=busy;
   if($('inside').hidden)return;
-  $('meets').replaceChildren(new Option(meetings.length?'관리할 모임을 선택하세요':'아직 모임이 없습니다',''),...meetings.map(x=>new Option(x.name+(x.hidden?' (숨김)':''),x.name)));
+  $('meets').replaceChildren(new Option(meetings.length?'관리할 모임을 선택하세요':'아직 모임이 없습니다',''),...[['진행 중',m=>!m.hidden&&!m.past],['지난 모임',m=>!m.hidden&&m.past],['숨긴 모임',m=>m.hidden]].flatMap(([t,ok])=>{
+    const L=meetings.filter(ok);if(!L.length)return[];
+    const o=document.createElement('optgroup');o.label=t;o.append(...L.map(x=>new Option(x.name,x.name)));return[o];
+  }));
   $('meets').value=cur;
   $('mopen').hidden=$('period').hidden=$('roster').hidden=!m;
   if(!m)return;
-  $('mhide').textContent=m.hidden?'목록에 다시 보이기':'목록에서 숨기기';
-  $('period').textContent=`후보 기간: ${m.range?months(m.range):'정하지 않음 (1년 전체)'}${m.fixed?`\n확정: ${day(m.fixed)}`:''}`;$('mfix').textContent=m.fixed?'확정 취소':'날짜 확정';
+  $('mhide').textContent=m.hidden||m.past?'목록에 다시 보이기':'목록에서 숨기기';
+  $('period').textContent=`후보 기간: ${m.range?months(m.range):'정하지 않음 (1년 전체)'}${m.fixed?`\n확정: ${day(m.fixed)}`:''}${m.hidden?'\n참여자 목록에서 숨긴 모임입니다.':m.past?'\n확정한 날이 지나 참여자 목록에서 자동으로 숨겼습니다.':''}`;$('mfix').textContent=m.fixed?'확정 취소':'날짜 확정';
   $('ptitle').textContent=`명단 ${m.people.length}명, 답한 사람 ${m.people.filter(p=>answered(m,p)).length}명`;
   $('people').replaceChildren(...m.people.map(p=>{
     const li=el('li'),b=el('button','관리'),d=el('div'),n=el('strong',p.name);
@@ -184,7 +187,7 @@ $('enter').onsubmit=async e=>{
 $('home').onclick=()=>{if(busy)return;pass=cur='';meetings=[];$('lines').value='';$('people').replaceChildren();$('enter').hidden=false;$('inside').hidden=true;$('guide').textContent='관리자 비밀번호를 적으세요';say('');location.href='./'};
 $('meets').onchange=e=>{cur=e.target.value;$('lines').value='';say('');draw()};
 // 모임 설정 창. 안의 버튼을 누르면 이 창을 먼저 닫고 확인 창을 연다.
-$('mopen').onclick=()=>{const m=meet();$('msett').textContent=m.name;$('msetp').textContent=`${$('period').textContent}\n참여자 화면: ${m.hidden?'숨김':'보임'}`;$('mset').showModal()};
+$('mopen').onclick=()=>{const m=meet();$('msett').textContent=m.name;$('msetp').textContent=`${$('period').textContent}\n참여자 화면: ${m.hidden||m.past?'숨김':'보임'}`;$('mset').showModal()};
 $('mclose').onclick=()=>$('mset').close();
 $('mset').addEventListener('click',e=>{if(e.target.closest('.acts button'))$('mset').close()},true);
 $('reload').onclick=()=>run('list');
@@ -200,7 +203,7 @@ const best=m=>{
 $('mfix').onclick=()=>{
   const m=meet(),[a,b]=m.range||[key(M0),key(M0+11)],[y,n]=b.split('-').map(Number);
   if(m.fixed)return ask({title:'확정을 취소하시겠습니까?',text:`${day(m.fixed)} 확정을 취소하면 참여자가 다시 답을 바꿀 수 있습니다.`},()=>run('fixDate',{meeting:m.name,date:''},'확정을 취소했습니다.'));
-  ask({title:'날짜 확정',text:'참여자 화면 맨 위에 확정한 날짜가 나옵니다. 확정한 뒤에는 참여자가 답을 바꿀 수 없습니다.',date:{value:best(m),min:`${a}-01`,max:`${b}-${new Date(y,n,0).getDate()}`},yes:'확정',no:'취소'},(_,r,d)=>d?run('fixDate',{meeting:m.name,date:d},`${day(d)}로 확정했습니다.`):'날짜를 고르세요.');
+  ask({title:'날짜 확정',text:'참여자 화면 맨 위에 확정한 날짜가 나옵니다. 확정한 뒤에는 참여자가 답을 바꿀 수 없고, 그날이 지나면 참여자 목록에서 자동으로 숨겨집니다.',date:{value:best(m),min:`${a}-01`,max:`${b}-${new Date(y,n,0).getDate()}`},yes:'확정',no:'취소'},(_,r,d)=>d?run('fixDate',{meeting:m.name,date:d},`${day(d)}로 확정했습니다.`):'날짜를 고르세요.');
 };
 // 지금 기간 바로 뒤의 같은 길이를 먼저 골라 둔다. 이미 지난 달이면 비워 둔다.
 const after=r=>{if(!r)return null;const[a,b]=r.map(num);return b+1<M0?null:[key(b+1),key(b+b-a+1)]};
@@ -211,7 +214,7 @@ $('mnext').onclick=()=>{
 $('mper').onclick=()=>{const m=meet();ask({title:'후보 기간 정하기',text:'참여자는 이 기간의 날짜만 고릅니다. 기간 밖에 이미 고른 답은 지우지 않고 화면에서만 뺍니다.',range:m.range,yes:'정하기',no:'취소'},(_,r)=>run('setPeriod',{meeting:m.name,range:r},r?`후보 기간을 ${months(r)}로 정했습니다.`:'후보 기간을 없앴습니다.'))};
 $('mname').onclick=()=>ask({title:'모임 이름 바꾸기',label:'새 이름',value:cur,yes:'바꾸기',no:'취소'},v=>run('renameMeeting',{meeting:cur,newName:v,go:v.replace(/\s+/g,' ')},'모임 이름을 바꿨습니다.'));
 $('mhide').onclick=()=>{
-  const m=meet(),h=!m.hidden;
+  const m=meet(),h=!m.hidden&&!m.past;
   ask({title:h?'목록에서 숨기시겠습니까?':'목록에 다시 보이시겠습니까?',text:h?`${m.name}이(가) 참여자 화면에서 사라지고 들어갈 수 없게 됩니다. 명단과 답은 그대로 남습니다.`:`참여자가 ${m.name}에 다시 들어갈 수 있습니다.`},()=>run('hideMeeting',{meeting:m.name,hidden:h},h?'모임을 숨겼습니다.':'모임을 다시 보이게 했습니다.'));
 };
 $('mdel').onclick=()=>{
