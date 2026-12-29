@@ -6,7 +6,7 @@
 <title>우리 언제 만날까?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1f5fc4,#2a62bd);--sky:light-dark(#d9edff,#17324d);--star:light-dark(#8a4b00,#ffc65c);--soft:light-dark(#fde9e6,#3b1f1c)}
+:root{color-scheme:light dark;--navy:light-dark(#1d3557,#3f6aa3);--bg:light-dark(#fff,#1a1413);--ink:light-dark(#1d1514,#f6ecea);--mute:light-dark(#6a5b58,#b9a6a2);--line:light-dark(#e3d9d7,#40322f);--red:light-dark(#d42f26,#b3271f);--sun:light-dark(#c4261d,#ff8d83);--sat:light-dark(#1f58b5,#8db6ff);--like:light-dark(#1f5fc4,#2a62bd);--sky:light-dark(#d9edff,#17324d);--star:light-dark(#8a4b00,#ffc65c);--soft:light-dark(#fde9e6,#3b1f1c)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
@@ -22,13 +22,13 @@ label{display:block;font-weight:600;margin-bottom:6px}
 input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:10px 12px;min-height:48px}
 textarea{min-height:130px;resize:vertical}
 button{font:inherit;font-weight:600;color:inherit;background:none;border:1px solid var(--mute);border-radius:6px;min-height:44px;padding:8px 16px;cursor:pointer}
-button.main{background:var(--red);border-color:var(--red);color:#fff}
+button.main{background:var(--navy);border-color:var(--navy);color:#fff}
 button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:3px solid var(--sat);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:20px}
 .tabs button{border-radius:0;border-width:0 0 1px}
-.tabs [aria-pressed=true]{border-bottom:4px solid var(--red)}
+.tabs [aria-pressed=true]{border-bottom:4px solid var(--navy)}
 .month{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .month strong{font:400 26px/1.1 "Black Han Sans","Malgun Gothic",sans-serif}
 .week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -57,8 +57,9 @@ select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px sol
 .nav{flex:none;display:flex;gap:6px}
 .nav button{background:transparent;border-color:#fff;color:#fff;padding:8px 10px;white-space:nowrap}
 .nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.fixed{white-space:pre-line;margin:0 0 20px;padding:14px 16px;background:var(--red);color:#fff;border-radius:6px}
-.fixed strong{display:block;font:400 28px/1.2 "Black Han Sans","Malgun Gothic",sans-serif}
+.fixed{position:relative;white-space:pre-line;margin:4px 0 22px;padding:14px 18px;text-align:center;border:2px solid var(--ink);border-radius:20px}
+.fixed::before{content:"";position:absolute;top:-10px;left:25%;width:16px;height:16px;background:var(--bg);border:solid var(--ink);border-width:2px 0 0 2px;transform:rotate(45deg)}
+.fixed strong{display:block;font:400 clamp(26px,8vw,32px)/1.25 "Black Han Sans","Malgun Gothic",sans-serif;margin-bottom:4px}
 .days .fix .num{display:grid;place-items:center;width:44px;height:44px;margin:-6px -4px -5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M22.0 2.5L29.4 12.3L41.0 16.3L34.0 26.4L33.8 38.7L22.0 35.1L10.2 38.7L10.0 26.4L3.0 16.3L14.6 12.3z' fill='%23ffc62e' stroke='%23ffc62e' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;color:#2b1a00;font-size:17px;font-weight:700}
 .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .modes button{padding:8px 4px}
@@ -213,7 +214,7 @@ function draw(){
   $('mon').textContent=`${y}년 ${m+1}월`;$('prev').disabled=off<=0;$('next').disabled=span()[0]+off>=span()[1];
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),had=document.activeElement?.dataset?.k,P=everyone(),T=all&&!fixed?top().days:[];
   $('fixed').hidden=!fixed;$('topbox').hidden=!!fixed;$('tpick').disabled=!!fixed;
-  if(fixed){const s=document.createElement('strong');s.textContent=`확정: ${short(fixed)}`;$('fixed').replaceChildren(s,`가능 ${fans(fixed).length}명, 불가능 ${who(fixed).length}명\n도망가기엔 늦었습니다. 그날 만나요!`)}
+  if(fixed){const s=document.createElement('strong');s.textContent=`드디어 날 잡았다!\n${short(fixed)}에 만나요!`;$('fixed').replaceChildren(s,`가능 ${fans(fixed).length}명, 불가능 ${who(fixed).length}명\n다른 약속 절대 금지!`)}
   // 모임 현황은 모두의 답을, 내 날짜 고르기는 내가 고른 날만 보여 준다.
   const cells=Array.from({length:first},()=>document.createElement('span'));
   for(let d=1;d<=n;d++){
