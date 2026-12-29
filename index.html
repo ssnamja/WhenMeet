@@ -113,7 +113,7 @@ dialog button{flex:1}
 const $=i=>document.getElementById(i),W='일월화수목금토';
 const now=new Date(),pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
-// 확정 멘트. 페이지를 열거나 새로고침 버튼을 누를 때마다 하나를 고르고, 바로 전에 나온 것은 피한다.
+// 확정 멘트. 비밀번호를 적고 들어오거나 새로고침 버튼을 누를 때마다 하나를 고르고, 바로 전에 나온 것은 피한다.
 const LINES=[
 '드디어 날 잡았다!',
 '다른 약속은 절대 금지.',
@@ -220,7 +220,6 @@ let line='';
 const roll=()=>{let last=line;try{last=localStorage.getItem('line')||line}catch{}
 const rest=LINES.filter(x=>x!==last);line=rest[Math.floor(Math.random()*rest.length)];
 try{localStorage.setItem('line',line)}catch{}};
-roll();
 // 2027년 1월부터 쓴다. 그 뒤로는 이번 달부터 12개월을 보여 주고, 지난 날은 자동으로 막힌다.
 const START='2027-01-01',real=iso(now.getFullYear(),now.getMonth(),now.getDate()),today=real>START?real:START;
 // 달은 '연도*12+월(0부터)' 숫자로 다뤄 해를 넘겨도 이어지게 한다.
@@ -286,7 +285,7 @@ async function refresh(){
   catch(e){say(`불러오지 못했습니다. ${why(e)}`,refresh)}
   draw();
 }
-// 입장 칸은 늘 빈 상태로 시작한다. 브라우저에 아무것도 저장하지 않는다.
+// 입장 칸은 늘 빈 상태로 시작한다. 브라우저에는 마지막 확정 멘트만 저장한다.
 const blank=()=>{for(const i of['meets','pw','name'])$(i).value=''};
 async function list(){
   $('go').disabled=$('meets').disabled=true;say('모임을 불러오는 중입니다.');
@@ -307,7 +306,7 @@ async function enter(){
       say(STOP[r.stop]);
       if(r.stop==='wrongPw'){$('pw').value='';$('pw').focus()}else if(r.stop==='denied')$('name').focus();
     }else{
-      take(r);meet=m;pass=p;blank();view='all';off=fixed?num(fixed)-span()[0]:0;sel='';say('');
+      take(r);roll();meet=m;pass=p;blank();view='all';off=fixed?num(fixed)-span()[0]:0;sel='';say('');
     }
   }catch(e){say(`들어가지 못했습니다. ${why(e)}`,enter)}
   $('go').disabled=false;draw();
